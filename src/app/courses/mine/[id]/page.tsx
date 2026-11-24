@@ -4,13 +4,16 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
-import { deleteCourse, getCourse, loadVisits, placeById, regionName, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { deleteCourse, dropMissingStops, getCourse, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { placeOf, regionOf } from '@/lib/catalog-view';
+import { useCatalog } from '@/lib/use-catalog';
 
 type PageProps = { params: Promise<{ id: string }> };
 
 export default function MyCoursePage({ params }: PageProps) {
   const { id } = React.use(params);
   const router = useRouter();
+  const { catalog } = useCatalog();
   const [course, setCourse] = useState<MyCourse | null>(null);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
   const [ready, setReady] = useState(false);
@@ -26,6 +29,11 @@ export default function MyCoursePage({ params }: PageProps) {
     load();
     return subscribeCourses(load);
   }, [id]);
+
+  useEffect(() => {
+    if (!catalog) return;
+    dropMissingStops(id, catalog.places.map((place) => place.id));
+  }, [catalog, id]);
 
   if (!ready) return <div className="p-4 text-sm font-bold text-[#464a4d]">코스를 불러오는 중...</div>;
 
@@ -46,12 +54,13 @@ export default function MyCoursePage({ params }: PageProps) {
   }
 
   const days = Array.from({ length: course.dayCount }, (_, index) => index + 1);
-  const stops = course.stops.filter((stop) => stop.day === day).sort((a, b) => a.order - b.order);
-  const visitedCount = course.stops.filter((stop) => visits.some((visit) => visit.placeId === stop.placeId)).length;
-  const progress = course.stops.length ? Math.round((visitedCount / course.stops.length) * 100) : 0;
-  const cover = placeById(course.stops[0]?.placeId)?.seed ?? 'my-course-cover';
-  const address = placeById(course.stops[0]?.placeId)?.address;
-  const region = address ? regionName(address) : '장소 없음';
+  const knownPlaces = catalog ? new Set(catalog.places.map((place) => place.id)) : null;
+  const keptStops = course.stops.filter((stop) => !knownPlaces || knownPlaces.has(stop.placeId));
+  const stops = keptStops.filter((stop) => stop.day === day).sort((a, b) => a.order - b.order);
+  const visitedCount = keptStops.filter((stop) => visits.some((visit) => visit.placeId === stop.placeId)).length;
+  const progress = keptStops.length ? Math.round((visitedCount / keptStops.length) * 100) : 0;
+  const coverPlace = placeOf(catalog, keptStops[0]?.placeId ?? '');
+  const region = coverPlace ? regionOf(catalog, coverPlace.regionId)?.label ?? '장소 없음' : '장소 없음';
 
   return (
     <div className="pb-28">
@@ -66,9 +75,9 @@ export default function MyCoursePage({ params }: PageProps) {
             <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <Photo seed={cover} alt={course.title || '내 코스'} />
+        <Photo seed={coverPlace?.id || 'my-course-cover'} src={coverPlace?.photos[0]?.url} alt={course.title || '내 코스'} />
         <span className="absolute bottom-3 right-3 rounded-lg bg-black/60 px-2 py-1 text-xs font-bold text-white">
-          {visitedCount}/{Math.max(course.stops.length, 1)}
+          {visitedCount}/{Math.max(keptStops.length, 1)}
         </span>
       </div>
       <div className="px-4 pt-4">
@@ -83,7 +92,7 @@ export default function MyCoursePage({ params }: PageProps) {
         </div>
         <p className="mt-3 flex items-center gap-1 text-sm font-bold text-[#464a4d]">
           <MapPin />
-          {region} · <span className="text-[#6f31f9]">총 {course.stops.length}곳</span>
+          {region} · <span className="text-[#6f31f9]">총 {keptStops.length}곳</span>
         </p>
         <h1 className="mt-1 text-xl font-bold">{course.title || '제목 없는 코스'}</h1>
         <div className="mt-3">
@@ -111,9 +120,10 @@ export default function MyCoursePage({ params }: PageProps) {
         <p>총 이동 약 0분 · 0km</p>
       </div>
       {stops.length === 0 ? <p className="px-4 pt-6 text-sm font-bold text-[#8b9399]">이 일차에 추가한 장소가 없어요.</p> : null}
-      {stops.map((stop, index) => {
-        const place = placeById(stop.placeId);
-        if (!place) return null;
+      {stops.flatMap((stop) => {
+        const place = placeOf(catalog, stop.placeId);
+        return place ? [{ stop, place }] : [];
+      }).map(({ stop, place }, index) => {
         const entry = course.entries[stop.placeId];
         const visit = visits.find((item) => item.placeId === stop.placeId);
         return (
@@ -146,7 +156,6 @@ export default function MyCoursePage({ params }: PageProps) {
                 ))}
               </div>
             ) : null}
-            {entry && entry.rating > 0 ? <p className="mt-2 text-sm font-bold text-[#6f31f9]">별점 {entry.rating}점</p> : null}
             </div>
           </article>
         );

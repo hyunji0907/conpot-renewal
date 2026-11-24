@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
-import { loadCourses, loadVisits, placeById, regionName, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { dropMissingStops, loadCourses, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { placeOf, regionOf } from '@/lib/catalog-view';
+import { useCatalog } from '@/lib/use-catalog';
 
 const PUBLIC_COURSES = [
   { id: 'jeonju-2521', title: '전주 스물다섯 스물하나 촬영지 둘러보기', region: '전북 전주시', count: '총 6곳' },
@@ -49,6 +51,7 @@ function CourseCard({ id, title, region, count, href, progress }: { id: string; 
 function CoursesBody() {
   const tab = useSearchParams().get('tab');
   const mine = tab === 'mine' || tab === 'empty';
+  const { catalog } = useCatalog();
   const [saved, setSaved] = useState<MyCourse[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
 
@@ -60,6 +63,12 @@ function CoursesBody() {
     load();
     return subscribeCourses(load);
   }, []);
+
+  useEffect(() => {
+    if (!catalog) return;
+    const ids = catalog.places.map((place) => place.id);
+    saved.forEach((course) => dropMissingStops(course.id, ids));
+  }, [catalog, saved]);
 
   return (
     <div className="px-4 pb-8 pt-3">
@@ -100,13 +109,14 @@ function CoursesBody() {
           {saved.map((course) => {
             const visited = course.stops.filter((stop) => visits.some((visit) => visit.placeId === stop.placeId)).length;
             const progress = course.stops.length ? Math.round((visited / course.stops.length) * 100) : 0;
-            const address = placeById(course.stops[0]?.placeId)?.address;
+            const place = placeOf(catalog, course.stops[0]?.placeId ?? '');
+            const region = place ? regionOf(catalog, place.regionId)?.label : '';
             return (
               <CourseCard
                 key={course.id}
                 id={course.id}
                 title={course.title || '제목 없는 코스'}
-                region={address ? regionName(address) : '장소 없음'}
+                region={region || '장소 없음'}
                 count={`총 ${course.stops.length}곳`}
                 href={`/courses/mine/${course.id}`}
                 progress={progress}

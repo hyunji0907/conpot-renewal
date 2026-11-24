@@ -2,32 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { GoogleMapView } from '@/components/google-map';
 import { CourseRow, MapPin, Photo } from '@/components/photo';
-
-const WORKS = [
-  {
-    title: '도깨비',
-    mapSeed: 'map-goblin-search',
-    markers: [
-      { label: '도깨비 계단', region: '캐나다 퀘벡', className: 'left-[7%] top-[38%]' },
-      { label: '샤또 프롱트낙 호텔', region: '캐나다 퀘벡', className: 'left-[28%] top-[24%]' },
-      { label: '도깨비 분수', region: '캐나다 퀘벡', className: 'right-[16%] top-[38%]' },
-      { label: '쁘띠 셩쁠랑 거리', region: '캐나다 퀘벡', className: 'right-[1%] top-[26%]' },
-    ],
-    places: [
-      { id: 'frontenac', name: '샤또 프롱트낙 호텔', region: '캐나다 퀘벡', seed: 'frontenac' },
-      { id: 'dokkaebi', name: '도깨비 방파제', region: '강원도 강릉', seed: 'dokkaebi-breakwater' },
-      { id: 'petit-champlain', name: '쁘띠 셩쁠랑 거리', region: '캐나다 퀘벡', seed: 'petit-champlain' },
-    ],
-  },
-  {
-    title: '커피프린스 1호점',
-    mapSeed: 'youngpoong',
-    markers: [{ label: '영풍문고 종각종로본점', region: '서울 종로', className: 'left-[22%] top-[28%]' }],
-    places: [{ id: 'youngpoong', name: '영풍문고 종각종로본점', region: '서울 종로', seed: 'youngpoong' }],
-  },
-];
+import { regionOf } from '@/lib/catalog-view';
+import { useCatalog } from '@/lib/use-catalog';
 
 const COURSES = [
   { title: '수원 행궁동 그해우리는', subtitle: '촬영지 성지순례 코스', seed: 'suwon-course', meta: '오늘' },
@@ -47,10 +26,24 @@ export default function MapPage() {
   const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
   const [regionFilter, setRegionFilter] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
-  const matched = WORKS.find((work) => work.title === submitted);
-  const regions = matched ? [...new Set(matched.places.map((place) => place.region))] : [];
-  const places = matched ? matched.places.filter((place) => !regionFilter || place.region === regionFilter) : [];
-  const markers = matched ? matched.markers.filter((marker) => !regionFilter || marker.region === regionFilter) : [];
+  const { catalog } = useCatalog();
+  const matchedContents = useMemo(() => {
+    const keyword = submitted.trim().toLowerCase();
+    if (!catalog || !keyword) return [];
+    return catalog.contents.filter((content) => {
+      const names = [content.title, ...content.aliases].join(' ').toLowerCase();
+      return names.includes(keyword);
+    });
+  }, [catalog, submitted]);
+  const matchedPlaces = useMemo(() => {
+    if (!catalog || matchedContents.length === 0) return [];
+    const ids = new Set(matchedContents.map((content) => content.id));
+    return catalog.places.filter((place) => place.status === 'active' && place.contentIds.some((id) => ids.has(id)));
+  }, [catalog, matchedContents]);
+  const regions = [...new Set(matchedPlaces.map((place) => regionOf(catalog, place.regionId)?.label).filter((label): label is string => Boolean(label)))];
+  const places = matchedPlaces.filter((place) => !regionFilter || regionOf(catalog, place.regionId)?.label === regionFilter);
+  const matched = submitted && matchedContents.length > 0;
+  const resultTitle = matchedContents.length === 1 ? matchedContents[0].title : submitted;
 
   const clearSearch = () => {
     setQuery('');
@@ -68,11 +61,14 @@ export default function MapPage() {
   }, []);
 
   useEffect(() => {
-    const preferred = matched?.markers.find((marker) => marker.label === '샤또 프롱트낙 호텔') ?? matched?.markers[0];
-    setSelectedMarker(preferred?.label ?? null);
     setRegionFilter(null);
     setFilterOpen(false);
-  }, [matched]);
+  }, [submitted]);
+
+  const placeKey = places.map((place) => place.id).join('|');
+  useEffect(() => {
+    setSelectedMarker(placeKey ? placeKey.split('|')[0] : null);
+  }, [placeKey]);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -112,30 +108,13 @@ export default function MapPage() {
 
   return (
     <div ref={containerRef} className="relative -mb-16 h-[calc(100dvh-56px)] overflow-hidden bg-[#d9e2ea]">
-      <Photo seed={matched ? matched.mapSeed : 'map-before-search'} alt="" className="absolute inset-0" />
-      {matched
-        ? markers.map((marker) => (
-            <button
-              key={marker.label}
-              type="button"
-              aria-pressed={selectedMarker === marker.label}
-              onClick={() => setSelectedMarker(marker.label)}
-              className={`absolute z-0 flex items-center gap-0.5 ${marker.className}`}
-            >
-              <svg
-                width="26"
-                height="26"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                className={`shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] ${selectedMarker === marker.label ? 'text-[#6f31f9]' : 'text-[#17191a]'}`}
-              >
-                <path d="M12 22.2s6.6-6.1 6.6-11.1a6.6 6.6 0 1 0-13.2 0c0 5 6.6 11.1 6.6 11.1Z" fill="currentColor" />
-                <circle cx="12" cy="10.8" r="2.3" fill="white" />
-              </svg>
-              <span className="whitespace-nowrap text-[13px] font-bold leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">{marker.label}</span>
-            </button>
-          ))
-        : null}
+      <GoogleMapView
+        places={places.flatMap((place) =>
+          place.lat != null && place.lng != null ? [{ id: place.id, name: place.name, lat: place.lat, lng: place.lng }] : [],
+        )}
+        selectedId={selectedMarker}
+        onSelect={setSelectedMarker}
+      />
       <div className="absolute left-4 right-4 top-4 z-20">
         <div className="flex items-center gap-1">
           {matched ? (
@@ -237,31 +216,37 @@ export default function MapPage() {
             <span className="h-1 w-10 rounded-full bg-[#d9d9d9]" />
           </div>
           <h1 className="text-lg font-bold">
-            {matched ? (
+            {!catalog && submitted ? (
+              '배경지를 불러오는 중...'
+            ) : matched ? (
               <>
-                <span className="text-[#6f31f9]">{matched.title}</span>
+                <span className="text-[#6f31f9]">{resultTitle}</span>
                 {` 배경지 ${places.length}곳`}
               </>
+            ) : submitted ? (
+              '해당하는 작품이 없어요'
             ) : (
               '요즘 뜨는 콘텐츠 성지순례 코스'
             )}
           </h1>
         </div>
         <div className="scrollbar-none mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-          {matched ? (
+          {!catalog && submitted ? null : matched ? (
             <div className="flex flex-col gap-3">
               {places.map((place) => (
                 <Link key={place.id} href={`/places/${place.id}`} className="flex items-center gap-3">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
-                    <Photo seed={place.seed} alt={place.name} />
+                    <Photo seed={place.id} src={place.photos[0]?.url} alt={place.name} />
                   </div>
                   <div className="min-w-0">
                     <p className="flex items-center gap-0.5 text-sm font-bold text-[#464a4d]">
                       <MapPin />
-                      {place.region}
+                      {regionOf(catalog, place.regionId)?.label}
                     </p>
                     <p className="truncate text-base font-bold">{place.name}</p>
-                    <p className="text-sm font-bold text-[#464a4d]">저장 120 · ★ 9.2</p>
+                    <p className="text-sm font-bold leading-none text-[#464a4d]">
+                      저장 0 <span className="text-xs text-[#757b80]">★ 0.0</span>
+                    </p>
                   </div>
                 </Link>
               ))}

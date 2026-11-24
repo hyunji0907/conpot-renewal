@@ -16,7 +16,7 @@ const DAY1 = [
     badge: '26.11.20 방문',
     photos: ['yeonsu-gate', 'yeonsu-shutter', 'yeonsu-yard'],
     note: '드라마 속 연수의 집입니다.',
-    tips: ['위치 정확해요', '사람 없음', '오전 추천'],
+    tips: ['위치 정확해요'],
   },
   {
     name: '최웅의 집',
@@ -157,8 +157,8 @@ function DaySection({
               {place.note ? <p className="mt-3 text-sm font-bold">{place.note}</p> : null}
               {place.tips ? (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {place.tips.map((tip, tipIndex) => (
-                    <span key={tip} className={`rounded-full px-3 py-1.5 text-xs font-bold ${tipIndex === 0 ? 'bg-[#6f31f9] text-white' : 'border border-[#d7c7ff] text-[#6f31f9]'}`}>
+                  {place.tips.map((tip) => (
+                    <span key={tip} className="rounded-full bg-[#6f31f9] px-3 py-1.5 text-xs font-bold text-white">
                       {tip}
                     </span>
                   ))}

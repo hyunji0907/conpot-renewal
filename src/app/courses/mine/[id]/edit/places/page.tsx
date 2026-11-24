@@ -4,12 +4,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Photo } from '@/components/photo';
-import { CATALOG, addStop, getCourse, subscribeCourses, type MyCourse } from '@/lib/course-store';
+import { addStop, getCourse, loadSavedPlaces, subscribeCourses, type MyCourse } from '@/lib/course-store';
+import { placeKeywords } from '@/lib/catalog-view';
+import { useCatalog } from '@/lib/use-catalog';
 import { useSheetHandoff } from '@/lib/sheet-motion';
 
 type PageProps = { params: Promise<{ id: string }> };
-
-const SAVED_IDS = ['dokkaebi', 'youngpoong', 'flash'];
 
 export default function AddPlacePage({ params }: PageProps) {
   const { id } = React.use(params);
@@ -18,7 +18,9 @@ export default function AddPlacePage({ params }: PageProps) {
   const sheetRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ id: number; startY: number; startHeight: number } | null>(null);
   const { sheetHeight, setSheetHeight, motion, stopMotion } = useSheetHandoff(0.62, containerRef);
+  const { catalog } = useCatalog();
   const [savedOnly, setSavedOnly] = useState(true);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   const [day, setDay] = useState(1);
   const [course, setCourse] = useState<MyCourse | null>(null);
   const [query, setQuery] = useState('');
@@ -29,18 +31,21 @@ export default function AddPlacePage({ params }: PageProps) {
   }, []);
 
   useEffect(() => {
-    const load = () => setCourse(getCourse(id));
+    const load = () => {
+      setCourse(getCourse(id));
+      setSavedIds(loadSavedPlaces());
+    };
     load();
     return subscribeCourses(load);
   }, [id]);
 
   const keyword = query.trim();
-  const places = CATALOG.filter((place) => {
+  const places = (catalog?.places ?? []).filter((place) => {
     if (keyword) {
-      const haystack = [place.name, place.address, ...(place.keywords ?? [])].join(' ');
+      const haystack = [place.name, place.address, ...(catalog ? placeKeywords(catalog, place) : [])].join(' ');
       return haystack.includes(keyword);
     }
-    return savedOnly ? SAVED_IDS.includes(place.id) : true;
+    return savedOnly ? savedIds.includes(place.id) : place.status === 'active';
   });
 
   useEffect(() => {
@@ -152,7 +157,7 @@ export default function AddPlacePage({ params }: PageProps) {
                 return (
                 <article key={place.id} className="flex items-center gap-3">
                   <div className="h-[86px] w-[86px] shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
-                    <Photo seed={place.seed} alt={place.name} />
+                    <Photo seed={place.id} src={place.photos[0]?.url} alt={place.name} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-lg font-bold">{place.name}</p>

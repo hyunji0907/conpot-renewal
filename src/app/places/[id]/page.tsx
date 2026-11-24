@@ -2,16 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { GoogleMapView } from '@/components/google-map';
 import { CourseRow, Photo } from '@/components/photo';
-import { isPlaceSaved, markVisit, placeById, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
+import { isPlaceSaved, markVisit, placeRating, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
+import { contentLabel, contentOf, formatMeters, placeOf, transitLabel } from '@/lib/catalog-view';
+import { useCatalog } from '@/lib/use-catalog';
 
 type PageProps = { params: Promise<{ id: string }> };
-
-const VIDEOS = [
-  { label: '관련 영상', seed: 'goblin-video' },
-  { label: '콘팟 릴스', seed: 'goblin-reel' },
-  { label: '메인 예고편', seed: 'goblin-trailer' },
-];
 
 const COURSES = [
   { title: '도깨비 팬이라면 가봐야 할', subtitle: '촬영지 성지순례 코스', seed: 'goblin-course', meta: '오늘' },
@@ -53,30 +50,30 @@ function VideoStrip({ children }: { children: React.ReactNode }) {
   );
 }
 
-const TRANSIT = [
-  { label: '공항 · 김포국제공항', distance: '17.3km' },
-  { label: '지하철역 · 안국', distance: '400m' },
-  { label: '기차역 · 서울역', distance: '2.9km' },
-];
-
 export default function PlacePage({ params }: PageProps) {
   const { id } = React.use(params);
   const router = useRouter();
-  const place = placeById(id) ?? { id: 'dokkaebi', name: '도깨비 방파제', address: '강원 강릉시 주문진읍 교항리 81-151', seed: 'dokkaebi-breakwater' };
+  const { catalog } = useCatalog();
+  const place = placeOf(catalog, id);
+  const content = contentLabel(contentOf(catalog, place?.featuredContentId ?? null));
   const [visitOpen, setVisitOpen] = useState(false);
   const [visitDate, setVisitDate] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [rating, setRating] = useState(0);
 
   useEffect(() => {
+    if (!place) return;
     const load = () => {
       setVisitDate(visitFor(place.id)?.date ?? null);
       setSaved(isPlaceSaved(place.id));
+      setRating(placeRating(place.id));
     };
     load();
     return subscribeCourses(load);
-  }, [place.id]);
+  }, [place]);
 
   const openVisit = () => {
+    if (!place) return;
     markVisit(place.id);
     setVisitDate(visitFor(place.id)?.date ?? null);
     setVisitOpen(true);
@@ -90,6 +87,15 @@ export default function PlacePage({ params }: PageProps) {
       document.body.style.overflow = previous;
     };
   }, [visitOpen]);
+
+  if (!catalog) return <p className="px-4 pt-6 text-sm font-bold text-[#757b80]">불러오는 중...</p>;
+  if (!place) return <p className="px-4 pt-6 text-sm font-bold">장소를 찾지 못했습니다.</p>;
+
+  const photos = place.photos.map((photo) => photo.url);
+  const heroPhotos = [
+    { label: '원작 사진', url: photos[0] ?? '' },
+    { label: '실제 장소 사진', url: photos[1] ?? '' },
+  ];
 
   return (
     <div className="pb-6">
@@ -105,33 +111,45 @@ export default function PlacePage({ params }: PageProps) {
           </svg>
         </button>
       <div className="grid grid-cols-2">
-        <div className="h-[246px] bg-[#d9e2ea]">
-          <Photo seed={place.seed} alt={place.name} />
-        </div>
-        <div className="h-[246px] bg-[#d9e2ea]">
-          <Photo seed={`${place.seed}-2`} alt="" />
-        </div>
+        {heroPhotos.map((photo) => (
+          <div key={photo.label} className="h-[246px] bg-[#d9e2ea]" aria-label={photo.label}>
+            {photo.url ? <Photo src={photo.url} alt={`${place.name} ${photo.label}`} /> : null}
+          </div>
+        ))}
       </div>
       </div>
       <div className="px-5 pt-4">
-        <h1 className="text-[32px] font-bold leading-10">{place.name}</h1>
-        <p className="mt-1 text-sm font-bold">도깨비(2016) · ★ 4.7 (5,312명)</p>
-        <div className="mt-2 flex gap-2 text-xs font-bold text-[#464a4d]">
-          <span className="rounded-lg bg-[#f2f8fc] px-2 py-1">#강릉여행</span>
-          <span className="rounded-lg bg-[#f2f8fc] px-2 py-1">#도깨비</span>
-          <span className="rounded-lg bg-[#f2f8fc] px-2 py-1">#성지순례</span>
-        </div>
-      </div>
-      <VideoStrip>
-        {VIDEOS.map((video) => (
-          <div key={video.label} className="w-[126px] shrink-0">
-            <div className="h-[74px] overflow-hidden rounded-lg bg-[#d9e2ea]">
-              <Photo seed={video.seed} alt={video.label} />
-            </div>
-            <p className="mt-1 text-sm font-bold">{video.label}</p>
+        <h1 className="text-[30px] font-bold leading-10">{place.name}</h1>
+        <p className="mt-1 flex items-center text-sm font-bold">
+          <span className="flex items-center gap-0.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
+              <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v1.2a2.2 2.2 0 0 0 0 4.1v1.7A2.5 2.5 0 0 1 17.5 18h-11A2.5 2.5 0 0 1 4 15.5v-1.7a2.2 2.2 0 0 0 0-4.1V8.5Z" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M12 7.5v9" stroke="currentColor" strokeWidth="1.6" strokeDasharray="1.6 2.2" strokeLinecap="round" />
+            </svg>
+            <span>{content}</span>
+          </span>
+          <span className="ml-2">★ {rating.toFixed(1)}</span>
+        </p>
+        {place.hashtags.length > 0 ? (
+          <div className="mt-2 flex gap-2 text-xs font-bold text-[#464a4d]">
+            {place.hashtags.map((tag) => (
+              <span key={tag} className="rounded-lg bg-[#f2f8fc] px-2 py-1">#{tag}</span>
+            ))}
           </div>
-        ))}
-      </VideoStrip>
+        ) : null}
+      </div>
+      {place.videos.length > 0 ? (
+        <VideoStrip>
+          {place.videos.map((video) => (
+            <a key={video.url || video.label} href={video.url || undefined} target="_blank" rel="noopener noreferrer" className="w-[126px] shrink-0">
+              <div className="h-[74px] overflow-hidden rounded-lg bg-[#d9e2ea]">
+                <Photo seed={video.label} src={video.thumbnail || undefined} alt={video.label} />
+              </div>
+              <p className="mt-1 text-sm font-bold">{video.label}</p>
+            </a>
+          ))}
+        </VideoStrip>
+      ) : null}
       <div className="mt-4 grid grid-cols-3 border-y border-[#e8eef2] py-3 text-center text-sm font-bold">
         <button type="button" aria-pressed={saved} onClick={() => togglePlaceSave(place.id)} className={`flex flex-col items-center gap-1 ${saved ? 'text-[#6f31f9]' : 'text-[#464a4d]'}`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -157,24 +175,39 @@ export default function PlacePage({ params }: PageProps) {
       </div>
       <section className="px-4 pt-4">
         <h2 className="text-xl font-bold">위치/교통</h2>
-        <div className="mt-3 h-[180px] overflow-hidden rounded-lg bg-[#d9e2ea]">
-          <Photo seed="place-map" alt="위치 지도" />
+        <div className="relative mt-3 h-[180px] overflow-hidden rounded-lg bg-[#d9e2ea]">
+          {place.lat != null && place.lng != null ? (
+            <GoogleMapView
+              embedded
+              places={[{ id: place.id, name: place.name, lat: place.lat, lng: place.lng }]}
+              selectedId={place.id}
+              onSelect={() => {}}
+            />
+          ) : null}
         </div>
         <p className="mt-3 text-lg font-bold">{place.address}</p>
-        <p className="mt-4 text-base font-bold">길안내</p>
-        <p className="mt-2 flex items-center justify-between text-sm font-bold text-[#464a4d]">
-          <span>북촌한옥마을</span>
-          <span>1.0km</span>
-        </p>
-        <p className="mt-4 text-base font-bold">대중교통</p>
-        <div className="mt-2 flex flex-col gap-1.5">
-          {TRANSIT.map((item) => (
-            <p key={item.label} className="flex items-center justify-between text-sm font-bold text-[#464a4d]">
-              <span>{item.label}</span>
-              <span>{item.distance}</span>
+        {place.nearbyName ? (
+          <>
+            <p className="mt-4 text-base font-bold">길안내</p>
+            <p className="mt-2 flex items-center justify-between text-sm font-bold text-[#464a4d]">
+              <span>{place.nearbyName}</span>
+              <span>{formatMeters(place.nearbyDistanceM)}</span>
             </p>
-          ))}
-        </div>
+          </>
+        ) : null}
+        {place.transit.length > 0 ? (
+          <>
+            <p className="mt-4 text-base font-bold">대중교통</p>
+            <div className="mt-2 flex flex-col gap-1.5">
+              {place.transit.map((item) => (
+                <p key={`${item.kind}-${item.name}`} className="flex items-center justify-between text-sm font-bold text-[#464a4d]">
+                  <span>{transitLabel(item)}</span>
+                  <span>{formatMeters(item.distanceM)}</span>
+                </p>
+              ))}
+            </div>
+          </>
+        ) : null}
       </section>
       <section className="px-4 pt-6">
         <div className="flex items-center justify-between">

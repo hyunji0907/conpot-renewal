@@ -4,12 +4,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Photo } from '@/components/photo';
-import { emptyEntry, getCourse, placeById, removeStop, reorderDay, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
+import { emptyEntry, dropMissingStops, getCourse, placeRating, removeStop, reorderDay, setPlaceRating, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
+import { placeOf } from '@/lib/catalog-view';
+import { useCatalog } from '@/lib/use-catalog';
 import { useSheetHandoff } from '@/lib/sheet-motion';
 
 type PageProps = { params: Promise<{ id: string }> };
 
-const TIPS = ['직접 입력', '사람 없음', '오전 추천'];
+const TIP_OPTIONS = ['사람 없음', '오전 추천'];
 
 function reorderPlaces<T extends { placeId: string }>(places: T[], draggedId: string, clientY: number, nodes: Record<string, HTMLDivElement | null>) {
   const from = places.findIndex((place) => place.placeId === draggedId);
@@ -29,6 +31,42 @@ function reorderPlaces<T extends { placeId: string }>(places: T[], draggedId: st
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item);
   return next;
+}
+
+function VisitTips({ tips, onToggle, onAdd }: { tips: string[]; onToggle: (tip: string) => void; onAdd: (tip: string) => void }) {
+  const [draft, setDraft] = useState('');
+  const unselected = TIP_OPTIONS.filter((tip) => !tips.includes(tip));
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <input
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          const value = draft.trim();
+          if (!value) return;
+          onAdd(value);
+          setDraft('');
+        }}
+        placeholder="직접 입력"
+        aria-label="방문 팁 직접 입력"
+        className="h-8 rounded-full border border-[#e6e8ea] bg-white px-3 text-xs font-bold text-[#17191a] outline-none placeholder:text-[#b7bcc0]"
+        style={{ width: `${Math.max((draft || '직접 입력').length + 2, 7)}ch` }}
+      />
+      {tips.map((tip) => (
+        <button key={tip} type="button" aria-pressed onClick={() => onToggle(tip)} className="h-8 rounded-full bg-[#6f31f9] px-3 text-xs font-bold text-white">
+          {tip}
+        </button>
+      ))}
+      {unselected.map((tip) => (
+        <button key={tip} type="button" aria-pressed={false} onClick={() => onToggle(tip)} className="h-8 rounded-full border border-[#e6e8ea] bg-white px-3 text-xs font-bold text-[#757b80]">
+          {tip}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function Stars({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
@@ -82,6 +120,7 @@ function readPhoto(file: File) {
 export default function CourseDaysPage({ params }: PageProps) {
   const { id } = React.use(params);
   const router = useRouter();
+  const { catalog } = useCatalog();
   const containerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ id: number; startY: number; startHeight: number } | null>(null);
@@ -100,11 +139,16 @@ export default function CourseDaysPage({ params }: PageProps) {
     return subscribeCourses(load);
   }, [id]);
 
+  useEffect(() => {
+    if (!catalog) return;
+    dropMissingStops(id, catalog.places.map((place) => place.id));
+  }, [catalog, id]);
+
   const places = (course?.stops ?? [])
     .filter((stop) => stop.day === day)
     .sort((a, b) => a.order - b.order)
     .flatMap((stop) => {
-      const place = placeById(stop.placeId);
+      const place = placeOf(catalog, stop.placeId);
       return place ? [{ ...place, placeId: place.id }] : [];
     });
 
@@ -147,6 +191,12 @@ export default function CourseDaysPage({ params }: PageProps) {
   const toggleTip = (placeId: string, tip: string) => {
     const current = entryOf(placeId).tips;
     patchEntry(placeId, { tips: current.includes(tip) ? current.filter((item) => item !== tip) : [...current, tip] });
+  };
+
+  const addTip = (placeId: string, tip: string) => {
+    const current = entryOf(placeId).tips;
+    if (current.includes(tip)) return;
+    patchEntry(placeId, { tips: [...current, tip] });
   };
 
   const onMovePointerDown = (placeId: string, event: React.PointerEvent<HTMLButtonElement>) => {
@@ -284,7 +334,7 @@ export default function CourseDaysPage({ params }: PageProps) {
                   </div>
                   {placeOpen ? (
                     <>
-                      <Stars value={entry.rating} onChange={(rating) => patchEntry(place.placeId, { rating })} />
+                      <Stars value={placeRating(place.placeId)} onChange={(rating) => setPlaceRating(place.placeId, rating)} />
                       <p className="mt-4 text-sm font-bold">설명 추가</p>
                       <input
                         value={entry.description}
@@ -293,22 +343,7 @@ export default function CourseDaysPage({ params }: PageProps) {
                         placeholder="설명을 입력해주세요."
                       />
                       <p className="mt-4 text-sm font-bold">방문 팁</p>
-                      <div className="mt-2 flex gap-2">
-                        {TIPS.map((tip) => {
-                          const selected = entry.tips.includes(tip);
-                          return (
-                            <button
-                              key={tip}
-                              type="button"
-                              aria-pressed={selected}
-                              onClick={() => toggleTip(place.placeId, tip)}
-                              className={`h-8 rounded-full px-3 text-xs font-bold ${selected ? 'bg-[#6f31f9] text-white' : 'border border-[#d7c7ff] text-[#6f31f9]'}`}
-                            >
-                              {tip}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <VisitTips tips={entry.tips} onToggle={(tip) => toggleTip(place.placeId, tip)} onAdd={(tip) => addTip(place.placeId, tip)} />
                       <div className="mt-4 flex gap-3">
                         {entry.photos.map((photo, index) => (
                           <div key={`${place.placeId}-${index}`} className="relative h-24 w-24 overflow-hidden rounded-xl bg-[#d9e2ea]">

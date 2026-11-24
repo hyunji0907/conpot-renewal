@@ -1,0 +1,558 @@
+{
+  "regions": [
+    {
+      "id": "gangneung",
+      "country": "한국",
+      "name": "강릉",
+      "label": "강원 강릉"
+    },
+    {
+      "id": "jongno",
+      "country": "한국",
+      "name": "종로",
+      "label": "서울 종로"
+    },
+    {
+      "id": "yongsan",
+      "country": "한국",
+      "name": "용산",
+      "label": "서울 용산"
+    },
+    {
+      "id": "suwon",
+      "country": "한국",
+      "name": "수원",
+      "label": "경기 수원"
+    },
+    {
+      "id": "jeonju",
+      "country": "한국",
+      "name": "전주",
+      "label": "전북 전주"
+    },
+    {
+      "id": "quebec",
+      "country": "캐나다",
+      "name": "퀘벡",
+      "label": "캐나다 퀘벡"
+    }
+  ],
+  "contents": [
+    {
+      "id": "goblin",
+      "title": "도깨비",
+      "year": 2016,
+      "aliases": [
+        "쓸쓸하고 찬란하神-도깨비",
+        "Guardian"
+      ],
+      "type": "drama"
+    },
+    {
+      "id": "coffee-prince",
+      "title": "커피프린스 1호점",
+      "year": 2007,
+      "aliases": [
+        "Coffee Prince"
+      ],
+      "type": "drama"
+    },
+    {
+      "id": "our-beloved-summer",
+      "title": "그해 우리는",
+      "year": 2021,
+      "aliases": [
+        "Our Beloved Summer"
+      ],
+      "type": "drama"
+    },
+    {
+      "id": "twenty-five-twenty-one",
+      "title": "스물다섯 스물하나",
+      "year": 2022,
+      "aliases": [
+        "Twenty-Five Twenty-One"
+      ],
+      "type": "drama"
+    },
+    {
+      "id": "content-mwurvujt",
+      "title": "너의 이름은.",
+      "year": 2016,
+      "aliases": [],
+      "type": "anime"
+    },
+    {
+      "id": "content-mwurwczq",
+      "title": "진격의 거인",
+      "year": 2013,
+      "aliases": [],
+      "type": "anime"
+    },
+    {
+      "id": "content-mwurwy3s",
+      "title": "러브레터",
+      "year": 1995,
+      "aliases": [],
+      "type": "movie"
+    },
+    {
+      "id": "content-mwurxkv3",
+      "title": "봄날은 간다",
+      "year": 2001,
+      "aliases": [],
+      "type": "drama"
+    },
+    {
+      "id": "content-mwury4t4",
+      "title": "디지몬 어드벤처",
+      "year": 1999,
+      "aliases": [],
+      "type": "anime"
+    },
+    {
+      "id": "content-mwuryyhi",
+      "title": "나는 내일, 어제의 너와 만난다",
+      "year": 2016,
+      "aliases": [],
+      "type": "movie"
+    }
+  ],
+  "places": [
+    {
+      "id": "place-mwutgyyt",
+      "name": "수원전통문화관",
+      "nameLocal": "",
+      "regionId": "suwon",
+      "address": "경기도 수원시 팔달구 정조로 893",
+      "lat": 37.28741,
+      "lng": 127.01463,
+      "googlePlaceId": "",
+      "contentIds": [
+        "our-beloved-summer"
+      ],
+      "featuredContentId": "our-beloved-summer",
+      "hashtags": [
+        "수원여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "place-mwutdrve",
+      "name": "수원화성동일치",
+      "nameLocal": "",
+      "regionId": "suwon",
+      "address": "경기도 수원시 팔달구 남수동 153",
+      "lat": 37.2832,
+      "lng": 127.02258,
+      "googlePlaceId": "",
+      "contentIds": [
+        "our-beloved-summer"
+      ],
+      "featuredContentId": "our-beloved-summer",
+      "hashtags": [
+        "수원여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "place-mwuta0v7",
+      "name": "La Boutique de Noël de Québec",
+      "nameLocal": "",
+      "regionId": "quebec",
+      "address": "47 Rue De Buade, Québec, QC G1R 4A2 캐나다",
+      "lat": 46.81354,
+      "lng": -71.20679,
+      "googlePlaceId": "",
+      "contentIds": [
+        "goblin"
+      ],
+      "featuredContentId": "goblin",
+      "hashtags": [
+        "퀘백여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "place-mwusnunl",
+      "name": "종각역 5번출구",
+      "nameLocal": "",
+      "regionId": "jongno",
+      "address": "",
+      "lat": 37.56975,
+      "lng": 126.98265,
+      "googlePlaceId": "",
+      "contentIds": [
+        "coffee-prince"
+      ],
+      "featuredContentId": "coffee-prince",
+      "hashtags": [
+        "종로여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/place-mwusnunl-1/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/place-mwusnunl-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "place-mwusklet",
+      "name": "광교약국",
+      "nameLocal": "",
+      "regionId": "jongno",
+      "address": "서울특별시 종로구 관철동 287",
+      "lat": 37.5691,
+      "lng": 126.9831,
+      "googlePlaceId": "",
+      "contentIds": [
+        "coffee-prince"
+      ],
+      "featuredContentId": "coffee-prince",
+      "hashtags": [
+        "종로여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/place-mwusklet-1/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/place-mwusklet-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "place-mwusikxe",
+      "name": "감고당길",
+      "nameLocal": "",
+      "regionId": "jongno",
+      "address": "서울특별시 종로구 송현동 34-2",
+      "lat": 37.57785,
+      "lng": 126.98235,
+      "googlePlaceId": "",
+      "contentIds": [
+        "coffee-prince"
+      ],
+      "featuredContentId": "coffee-prince",
+      "hashtags": [
+        "종로여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/place-mwusikxe-1/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/place-mwusikxe-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "dokkaebi",
+      "name": "도깨비 방파제",
+      "nameLocal": "",
+      "regionId": "gangneung",
+      "address": "강원 강릉시 주문진읍 교항리 81-151",
+      "lat": 37.87992,
+      "lng": 128.83423,
+      "googlePlaceId": "",
+      "contentIds": [
+        "goblin"
+      ],
+      "featuredContentId": "goblin",
+      "hashtags": [
+        "강릉여행",
+        "드라마성지순례"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/dokkaebi-breakwater/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/dokkaebi-breakwater-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "youngpoong",
+      "name": "영풍문고 종각종로본점",
+      "nameLocal": "",
+      "regionId": "jongno",
+      "address": "서울특별시 종로구 청계천로 41",
+      "lat": 37.56978,
+      "lng": 126.98231,
+      "googlePlaceId": "",
+      "contentIds": [
+        "coffee-prince"
+      ],
+      "featuredContentId": "coffee-prince",
+      "hashtags": [
+        "종로",
+        "커피프린스1호점"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/youngpoong/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/youngpoong-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "frontenac",
+      "name": "샤또 프롱트낙 호텔",
+      "nameLocal": "Fairmont Le Château Frontenac",
+      "regionId": "quebec",
+      "address": "1 Rue des Carrières, Québec, QC G1R 5J5 캐나다",
+      "lat": 46.812,
+      "lng": -71.20521,
+      "googlePlaceId": "",
+      "contentIds": [
+        "goblin"
+      ],
+      "featuredContentId": "goblin",
+      "hashtags": [
+        "퀘벡",
+        "도깨비"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/frontenac/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/frontenac-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "petit-champlain",
+      "name": "쁘띠 셩쁠랑 가",
+      "nameLocal": "Rue du Petit-Champlain",
+      "regionId": "quebec",
+      "address": "Rue du Petit Champlain, Québec, QC, 캐나다",
+      "lat": 46.81191,
+      "lng": -71.20354,
+      "googlePlaceId": "",
+      "contentIds": [
+        "goblin"
+      ],
+      "featuredContentId": "goblin",
+      "hashtags": [
+        "퀘벡",
+        "도깨비"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/petit-champlain/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/petit-champlain-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "dokkaebi-stairs",
+      "name": "Escalier Casse-Cou",
+      "nameLocal": "",
+      "regionId": "quebec",
+      "address": "5 Esc. Casse-Cou, Québec, QC G1K 9L9 캐나다",
+      "lat": 46.81274,
+      "lng": -71.20354,
+      "googlePlaceId": "",
+      "contentIds": [
+        "goblin"
+      ],
+      "featuredContentId": "goblin",
+      "hashtags": [
+        "퀘벡",
+        "도깨비"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/dokkaebi-stairs/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/dokkaebi-stairs-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "dokkaebi-fountain",
+      "name": "폰테인 데 투어니",
+      "nameLocal": "",
+      "regionId": "quebec",
+      "address": "Place de l'Assemblée-Nationale, Québec, QC G1R 3V9 캐나다",
+      "lat": 46.8096,
+      "lng": -71.21272,
+      "googlePlaceId": "",
+      "contentIds": [
+        "goblin"
+      ],
+      "featuredContentId": "goblin",
+      "hashtags": [
+        "퀘벡",
+        "도깨비"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/dokkaebi-fountain/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/dokkaebi-fountain-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "yeonsu",
+      "name": "국연수의 집",
+      "nameLocal": "",
+      "regionId": "suwon",
+      "address": "경기도 수원시 팔달구 지동 301-69",
+      "lat": 37.28393,
+      "lng": 127.02398,
+      "googlePlaceId": "",
+      "contentIds": [
+        "our-beloved-summer"
+      ],
+      "featuredContentId": "our-beloved-summer",
+      "hashtags": [
+        "수원여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/yeonsu-house/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/yeonsu-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "suwon-palace",
+      "name": "카페 키",
+      "nameLocal": "",
+      "regionId": "suwon",
+      "address": "경기도 수원시 팔달구 화서문로31번길 22",
+      "lat": null,
+      "lng": null,
+      "googlePlaceId": "",
+      "contentIds": [
+        "our-beloved-summer"
+      ],
+      "featuredContentId": "our-beloved-summer",
+      "hashtags": [
+        "수원여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/suwon-palace/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/suwon-palace-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    },
+    {
+      "id": "jeonju-hanok",
+      "name": "수원화성북포루",
+      "nameLocal": "",
+      "regionId": "suwon",
+      "address": "경기 수원시 팔달구 장안동 332",
+      "lat": 37.28635,
+      "lng": 127.01079,
+      "googlePlaceId": "",
+      "contentIds": [
+        "our-beloved-summer"
+      ],
+      "featuredContentId": "our-beloved-summer",
+      "hashtags": [
+        "수원여행"
+      ],
+      "nearbyName": "",
+      "nearbyDistanceM": null,
+      "status": "active",
+      "photos": [
+        {
+          "url": "https://picsum.photos/seed/jeonju-hanok/800/600"
+        },
+        {
+          "url": "https://picsum.photos/seed/jeonju-hanok-2/800/600"
+        }
+      ],
+      "transit": [],
+      "videos": []
+    }
+  ]
+}

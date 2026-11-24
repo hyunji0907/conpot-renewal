@@ -3,17 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { CourseRow, MapPin, Photo, PlacePhotoCard } from '@/components/photo';
-
-const PLACES = [
-  { name: '도깨비 방파제', region: '강원 강릉', saves: '저장 120', score: '9.2', tag: '도깨비 촬영지', seed: 'dokkaebi-breakwater', rank: '1' },
-  { name: '영풍문고 종각종로본점', region: '서울 종로', saves: '저장 98', score: '8.5', tag: '커피프린스 1호점 촬영지', seed: 'youngpoong', rank: '2' },
-  { name: '샤또 프롱트낙 호텔', region: '캐나다 퀘벡', saves: '저장 86', score: '9.4', tag: '도깨비 촬영지', seed: 'frontenac', rank: '3' },
-  { name: '쁘띠 셩쁠랑 거리', region: '캐나다 퀘벡', saves: '저장 74', score: '9.0', tag: '도깨비 촬영지', seed: 'petit-champlain', rank: '4' },
-  { name: '수원 화성행궁', region: '경기 수원', saves: '저장 63', score: '8.8', tag: '그해 우리는 촬영지', seed: 'suwon-palace', rank: '5' },
-  { name: '전주 한옥마을', region: '전북 전주', saves: '저장 51', score: '8.7', tag: '스물다섯 스물하나 촬영지', seed: 'jeonju-hanok', rank: '6' },
-  { name: '남산서울타워', region: '서울 용산', saves: '저장 44', score: '8.3', tag: '별에서 온 그대 촬영지', seed: 'namsan-tower', rank: '7' },
-  { name: '익선동 골목', region: '서울 종로', saves: '저장 37', score: '8.1', tag: '이태원 클라쓰 촬영지', seed: 'ikseon-alley', rank: '8' },
-];
+import { contentOf, regionOf } from '@/lib/catalog-view';
+import { useCatalog } from '@/lib/use-catalog';
 
 const HERO_PHOTOS = ['home-hero-sea', 'home-hero-alley', 'home-hero-bridge', 'home-hero-night'];
 
@@ -78,6 +69,8 @@ export const SUGGESTED_COURSES = [
 ];
 
 export default function HomePage() {
+  const { catalog } = useCatalog();
+  const places = (catalog?.places ?? []).filter((place) => place.status === 'active');
   const [current, setCurrent] = useState(0);
   const [outgoing, setOutgoing] = useState<number | null>(null);
   const currentRef = useRef(0);
@@ -145,9 +138,25 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">지금 인기 있는 배경지</h2>
       <PlaceStrip>
-        {PLACES.map((place) => (
-          <PlacePhotoCard key={place.name} href="/places/dokkaebi-breakwater" tagAboveName largeRank {...place} />
-        ))}
+        {places.slice(0, 8).map((place, index) => {
+          const content = contentOf(catalog, place.featuredContentId);
+          return (
+            <PlacePhotoCard
+              key={place.id}
+              href={`/places/${place.id}`}
+              seed={place.id}
+              src={place.photos[0]?.url}
+              name={place.name}
+              region={regionOf(catalog, place.regionId)?.label}
+              tag={content ? `${content.title} 촬영지` : undefined}
+              saves="저장 0"
+              score="0.0"
+              rank={String(index + 1)}
+              tagAboveName
+              largeRank
+            />
+          );
+        })}
       </PlaceStrip>
 
       <article className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]">

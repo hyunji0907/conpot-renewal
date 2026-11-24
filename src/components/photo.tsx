@@ -9,20 +9,16 @@ export function MapPin() {
   );
 }
 
-export function Photo({ seed, alt = '', className = '' }: { seed: string; alt?: string; className?: string }) {
-  return (
-    // Temporary stand-in until operator photos are connected.
-    <img
-      alt={alt}
-      src={`https://picsum.photos/seed/${encodeURIComponent(seed)}/800/600`}
-      className={`block h-full w-full object-cover ${className}`}
-    />
-  );
+export function Photo({ seed = '', src, alt = '', className = '' }: { seed?: string; src?: string; alt?: string; className?: string }) {
+  const url = src || (seed ? `https://picsum.photos/seed/${encodeURIComponent(seed)}/800/600` : '');
+  if (!url) return null;
+  return <img alt={alt} src={url} className={`block h-full w-full object-cover ${className}`} />;
 }
 
 export function PlacePhotoCard({
   href,
   seed,
+  src,
   rank,
   name,
   saves,
@@ -35,6 +31,7 @@ export function PlacePhotoCard({
 }: {
   href: string;
   seed: string;
+  src?: string;
   rank?: string;
   name: string;
   saves?: string;
@@ -48,7 +45,7 @@ export function PlacePhotoCard({
   return (
     <Link href={href} className="w-[150px] shrink-0">
       <div className="relative h-[214px] overflow-hidden rounded-xl bg-[#d9e2ea]">
-        <Photo seed={seed} alt={name} />
+        <Photo seed={seed} src={src} alt={name} />
         {rank ? (
           <span
             className={`absolute left-2 font-bold leading-none text-white ${largeRank ? 'top-1 text-[44px]' : 'top-2 text-[32px] drop-shadow'}`}

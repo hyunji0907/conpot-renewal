@@ -1,22 +1,3 @@
-export type CatalogPlace = {
-  id: string;
-  name: string;
-  address: string;
-  seed: string;
-  keywords?: string[];
-};
-
-export const CATALOG: CatalogPlace[] = [
-  { id: 'yeonsu', name: '국연수의 집', address: '경기 수원시 영통구 57로 67', seed: 'yeonsu-house', keywords: ['그해 우리는'] },
-  { id: 'dokkaebi', name: '도깨비 방파제', address: '강원 강릉시 주문진읍 교항리 81-151', seed: 'dokkaebi-breakwater', keywords: ['도깨비'] },
-  { id: 'youngpoong', name: '영풍문고 종각종로본점', address: '서울 종로', seed: 'youngpoong', keywords: ['커피프린스 1호점'] },
-  { id: 'flash', name: '플래시', address: '서울 용산', seed: 'flash-place' },
-  { id: 'frontenac', name: '샤또 프롱트낙 호텔', address: '캐나다 퀘벡', seed: 'frontenac', keywords: ['도깨비'] },
-  { id: 'petit-champlain', name: '쁘띠 셩쁠랑 거리', address: '캐나다 퀘벡', seed: 'petit-champlain', keywords: ['도깨비'] },
-  { id: 'dokkaebi-stairs', name: '도깨비 계단', address: '캐나다 퀘벡', seed: 'dokkaebi-stairs', keywords: ['도깨비'] },
-  { id: 'dokkaebi-fountain', name: '도깨비 분수', address: '캐나다 퀘벡', seed: 'dokkaebi-fountain', keywords: ['도깨비'] },
-];
-
 export type CourseStop = { placeId: string; day: number; order: number };
 
 export type PlaceEntry = {
@@ -46,21 +27,6 @@ const EVENT = 'conpot-course';
 
 export function emptyEntry(): PlaceEntry {
   return { rating: 0, description: '', tips: [], photos: [] };
-}
-
-export function placeById(id: string) {
-  return CATALOG.find((place) => place.id === id) ?? null;
-}
-
-const METRO_CITIES = new Set(['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종']);
-
-export function regionName(address: string) {
-  const parts = address.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return address;
-  if (METRO_CITIES.has(parts[0])) return parts.slice(0, Math.min(2, parts.length)).join(' ');
-  const cityIndex = parts.findIndex((part) => part.endsWith('시') || part.endsWith('군'));
-  if (cityIndex >= 0) return parts.slice(0, cityIndex + 1).join(' ');
-  return parts.slice(0, Math.min(2, parts.length)).join(' ');
 }
 
 export function formatVisitDate(date = new Date()) {
@@ -155,6 +121,23 @@ export function removeStop(courseId: string, placeId: string) {
   saveCourse({ ...current, stops, entries });
 }
 
+export function dropMissingStops(courseId: string, placeIds: string[]) {
+  const current = getCourse(courseId);
+  if (!current || placeIds.length === 0) return;
+  const known = new Set(placeIds);
+  if (current.stops.every((stop) => known.has(stop.placeId))) return;
+  const days = [...new Set(current.stops.map((stop) => stop.day))];
+  const stops = days.flatMap((day) =>
+    current.stops
+      .filter((stop) => stop.day === day && known.has(stop.placeId))
+      .sort((a, b) => a.order - b.order)
+      .map((stop, index) => ({ ...stop, order: index + 1 })),
+  );
+  const kept = new Set(stops.map((stop) => stop.placeId));
+  const entries = Object.fromEntries(Object.entries(current.entries).filter(([placeId]) => kept.has(placeId)));
+  saveCourse({ ...current, stops, entries });
+}
+
 export function reorderDay(courseId: string, day: number, placeIds: string[]) {
   const current = getCourse(courseId);
   if (!current) return;
@@ -174,6 +157,26 @@ export function updateEntry(courseId: string, placeId: string, patch: Partial<Pl
     ...current,
     entries: { ...current.entries, [placeId]: { ...prev, ...patch } },
   });
+}
+
+const RATING_KEY = 'conpot.place-ratings';
+
+export function loadPlaceRatings() {
+  return readJson<Record<string, number>>(RATING_KEY, {});
+}
+
+export function placeRating(placeId: string) {
+  const stored = loadPlaceRatings()[placeId] ?? 0;
+  if (stored > 0) return stored;
+  for (const course of loadCourses()) {
+    const rating = course.entries[placeId]?.rating ?? 0;
+    if (rating > 0) return rating;
+  }
+  return 0;
+}
+
+export function setPlaceRating(placeId: string, rating: number) {
+  writeJson(RATING_KEY, { ...loadPlaceRatings(), [placeId]: rating });
 }
 
 export function loadSavedPlaces() {

@@ -37,6 +37,11 @@ body {
   animation: hero-slide-in-from-left 650ms ease-in-out forwards;
 }
 
+.conpot-pin-label {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px #fff;
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(100%);

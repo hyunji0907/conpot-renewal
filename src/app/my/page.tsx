@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Photo, PlacePhotoCard } from '@/components/photo';
-import { loadSavedPlaces, loadVisits, placeById, regionName, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
+import { loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
+import { contentOf, placeOf, regionOf } from '@/lib/catalog-view';
+import { useCatalog } from '@/lib/use-catalog';
 
 function SectionHeading({ children }: { children: string }) {
   return (
@@ -31,11 +33,6 @@ function PlaceStrip({ children }: { children: React.ReactNode }) {
         const el = ref.current;
         if (!el) return;
         drag.current = { pointerId: event.pointerId, startX: event.clientX, scrollLeft: el.scrollLeft, moved: false };
-        try {
-          el.setPointerCapture(event.pointerId);
-        } catch {
-          drag.current.pointerId = -1;
-        }
       }}
       onPointerMove={(event) => {
         const el = ref.current;
@@ -63,6 +60,7 @@ function PlaceStrip({ children }: { children: React.ReactNode }) {
 }
 
 export default function MyPage() {
+  const { catalog } = useCatalog();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
 
@@ -76,12 +74,12 @@ export default function MyPage() {
   }, []);
 
   const saved = savedIds.flatMap((id) => {
-    const place = placeById(id);
+    const place = placeOf(catalog, id);
     return place ? [place] : [];
   });
 
   const visited = [...visits].reverse().flatMap((visit) => {
-    const place = placeById(visit.placeId);
+    const place = placeOf(catalog, visit.placeId);
     return place ? [{ place, date: visit.date }] : [];
   });
 
@@ -100,10 +98,11 @@ export default function MyPage() {
             <PlacePhotoCard
               key={place.id}
               href={`/places/${place.id}`}
-              seed={place.seed}
+              seed={place.id}
+              src={place.photos[0]?.url}
               name={place.name}
-              region={regionName(place.address)}
-              tag={place.keywords?.[0]}
+              region={regionOf(catalog, place.regionId)?.label}
+              tag={contentOf(catalog, place.featuredContentId)?.title}
               tagAboveName
             />
           ))}
@@ -124,10 +123,11 @@ export default function MyPage() {
               <PlacePhotoCard
                 key={place.id}
                 href={`/places/${place.id}`}
-                seed={place.seed}
+                seed={place.id}
+                src={place.photos[0]?.url}
                 name={place.name}
-                region={regionName(place.address)}
-                tag={place.keywords?.[0] ? `${place.keywords[0]} 촬영지` : undefined}
+                region={regionOf(catalog, place.regionId)?.label}
+                tag={contentOf(catalog, place.featuredContentId) ? `${contentOf(catalog, place.featuredContentId)?.title} 촬영지` : undefined}
                 badge={`${date} 방문`}
                 tagAboveName
               />
