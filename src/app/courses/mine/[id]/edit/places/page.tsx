@@ -1,0 +1,184 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Photo } from '@/components/photo';
+import { CATALOG, addStop, getCourse, subscribeCourses, type MyCourse } from '@/lib/course-store';
+import { useSheetHandoff } from '@/lib/sheet-motion';
+
+type PageProps = { params: Promise<{ id: string }> };
+
+const SAVED_IDS = ['dokkaebi', 'youngpoong', 'flash'];
+
+export default function AddPlacePage({ params }: PageProps) {
+  const { id } = React.use(params);
+  const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const dragRef = useRef<{ id: number; startY: number; startHeight: number } | null>(null);
+  const { sheetHeight, setSheetHeight, motion, stopMotion } = useSheetHandoff(0.62, containerRef);
+  const [savedOnly, setSavedOnly] = useState(true);
+  const [day, setDay] = useState(1);
+  const [course, setCourse] = useState<MyCourse | null>(null);
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    const value = Number(new URLSearchParams(window.location.search).get('day') || '1');
+    if (value > 0) setDay(value);
+  }, []);
+
+  useEffect(() => {
+    const load = () => setCourse(getCourse(id));
+    load();
+    return subscribeCourses(load);
+  }, [id]);
+
+  const keyword = query.trim();
+  const places = CATALOG.filter((place) => {
+    if (keyword) {
+      const haystack = [place.name, place.address, ...(place.keywords ?? [])].join(' ');
+      return haystack.includes(keyword);
+    }
+    return savedOnly ? SAVED_IDS.includes(place.id) : true;
+  });
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  const sheetBounds = () => {
+    const container = containerRef.current?.clientHeight ?? window.innerHeight;
+    const min = 220;
+    const max = Math.max(min, container - 48);
+    return { min, max };
+  };
+
+  const onHandlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    stopMotion();
+    dragRef.current = { id: event.pointerId, startY: event.clientY, startHeight: sheet.getBoundingClientRect().height };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Drag still follows pointermove events when capture is unavailable.
+    }
+  };
+
+  const onHandlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const { min, max } = sheetBounds();
+    const next = Math.min(max, Math.max(min, drag.startHeight + (drag.startY - event.clientY)));
+    setSheetHeight(next);
+  };
+
+  const onHandlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.id === event.pointerId) dragRef.current = null;
+  };
+
+  return (
+    <div className="relative -mb-16 flex h-[calc(100dvh-56px)] flex-col overflow-hidden bg-white">
+      <div className="relative flex h-12 shrink-0 items-center bg-white px-4">
+        <Link href={`/courses/mine/${id}/edit/days`} className="relative z-10 text-lg font-bold text-[#17191a]" aria-label="뒤로">
+          ←
+        </Link>
+        <p className="absolute inset-x-14 truncate text-center text-base font-bold text-[#17191a]">{course?.title || '내 코스'}</p>
+        <span className="relative z-10 ml-auto text-base font-bold text-[#6f31f9]">저장</span>
+      </div>
+      <div ref={containerRef} className="relative min-h-0 flex-1 bg-[#d9e2ea]">
+      <Photo seed="course-day-map" alt="" className="absolute inset-0" />
+      <section
+        ref={sheetRef}
+        className={`absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-[20px] bg-white ${motion ? 'transition-[height] duration-300 ease-out' : ''}`}
+        style={{ height: sheetHeight ?? '62%' }}
+        onTransitionEnd={(event) => {
+          if (event.propertyName === 'height') stopMotion();
+        }}
+      >
+        <div className="shrink-0 px-4 pt-2">
+          <div
+            role="slider"
+            aria-label="장소 목록 높이"
+            aria-valuemin={220}
+            aria-valuemax={containerRef.current ? Math.max(220, containerRef.current.clientHeight - 48) : 520}
+            aria-valuenow={Math.round(sheetHeight ?? 0)}
+            tabIndex={0}
+            className="flex h-7 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+            onPointerDown={onHandlePointerDown}
+            onPointerMove={onHandlePointerMove}
+            onPointerUp={onHandlePointerUp}
+            onPointerCancel={onHandlePointerUp}
+          >
+            <span className="h-1 w-10 rounded-full bg-[#d9d9d9]" />
+          </div>
+          <h1 className="text-xl font-bold">{day}일차에 장소 추가</h1>
+          <form
+            className="mt-3 flex h-10 items-center gap-2 rounded-xl bg-[#f2f8fc] px-3 text-base font-bold text-[#17191a]"
+            onSubmit={(event) => event.preventDefault()}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0 text-[#a4adb2]">
+              <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="1.7" />
+              <path d="M15.4 15.4 20.2 20.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            </svg>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="작품명 또는 장소로 검색"
+              aria-label="작품명 또는 장소로 검색"
+              className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#a4adb2]"
+            />
+          </form>
+          <p className="mt-3 text-xs font-bold text-[#757b80]">찾는 곳이 없나요? 위에서 검색하면 일반 장소도 추가할 수 있어요.</p>
+          <button
+            type="button"
+            aria-pressed={savedOnly}
+            onClick={() => setSavedOnly((current) => !current)}
+            className={`mb-4 mt-3 inline-flex h-9 items-center rounded-full border px-3 text-sm font-bold ${savedOnly ? 'border-[#6f31f9] bg-[#6f31f9] text-white' : 'border-[#e6e8ea] bg-white text-[#8b9399]'}`}
+          >
+            저장한 장소 보기
+          </button>
+        </div>
+        <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+          {places.length > 0 ? (
+            <div className="mt-4 flex flex-col gap-4">
+              {places.map((place) => {
+                const added = course?.stops.some((stop) => stop.placeId === place.id) ?? false;
+                return (
+                <article key={place.id} className="flex items-center gap-3">
+                  <div className="h-[86px] w-[86px] shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
+                    <Photo seed={place.seed} alt={place.name} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-lg font-bold">{place.name}</p>
+                    <p className="text-xs font-bold text-[#464a4d]">{place.address}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={added}
+                    onClick={() => {
+                      addStop(id, place.id, day);
+                      router.push(`/courses/mine/${id}/edit/days`);
+                    }}
+                    className="rounded-lg bg-[#f5f1ff] px-3 py-2 text-sm font-bold text-[#6f31f9] disabled:text-[#a4adb2]"
+                  >
+                    {added ? '추가됨' : '추가'}
+                  </button>
+                </article>
+                );
+              })}
+            </div>
+          ) : keyword ? (
+            <p className="mt-6 text-sm font-bold text-[#8b9399]">검색 결과가 없어요.</p>
+          ) : null}
+        </div>
+      </section>
+      </div>
+    </div>
+  );
+}

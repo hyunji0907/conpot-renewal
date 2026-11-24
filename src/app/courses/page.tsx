@@ -1,0 +1,148 @@
+'use client';
+
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { MapPin, Photo, ProgressRate } from '@/components/photo';
+import { loadCourses, loadVisits, placeById, regionName, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+
+const PUBLIC_COURSES = [
+  { id: 'jeonju-2521', title: '전주 스물다섯 스물하나 촬영지 둘러보기', region: '전북 전주시', count: '총 6곳' },
+  { id: 'hita-aot', title: '진격의 거인 성지, 일본 히타 5시간 코스', region: '일본 오이타현 히타', count: '총 6곳' },
+];
+
+function CourseCard({ id, title, region, count, href, progress }: { id: string; title: string; region: string; count: string; href: string; progress?: number }) {
+  return (
+    <article className="overflow-hidden rounded-[20px] border border-[#e8eef2]">
+      <div className="h-40 bg-[#d9e2ea]">
+        <Photo seed={id} alt={title} />
+      </div>
+      <div className="px-4 py-3">
+        <p className="flex items-center gap-2 text-xs font-bold">
+          <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">
+            <Photo seed="dokbokki" alt="" />
+          </span>
+          dokbokki
+        </p>
+        <Link href={href} className="mt-1 block text-lg font-bold">
+          {title}
+        </Link>
+        <p className="mt-1 flex items-center gap-0.5 text-sm font-bold">
+          <MapPin />
+          <span className="truncate">{region} ·</span>
+          <span className="shrink-0 text-[#6f31f9]">{count}</span>
+        </p>
+        {progress === undefined ? (
+          <Link href="/login" className="mt-3 ml-auto flex w-fit rounded-lg bg-[#6f31f9] px-3 py-2 text-sm font-bold text-white">
+            이 코스 저장하기
+          </Link>
+        ) : (
+          <div className="mt-3">
+            <ProgressRate rate={progress} />
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function CoursesBody() {
+  const tab = useSearchParams().get('tab');
+  const mine = tab === 'mine' || tab === 'empty';
+  const [saved, setSaved] = useState<MyCourse[]>([]);
+  const [visits, setVisits] = useState<PlaceVisit[]>([]);
+
+  useEffect(() => {
+    const load = () => {
+      setSaved(loadCourses());
+      setVisits(loadVisits());
+    };
+    load();
+    return subscribeCourses(load);
+  }, []);
+
+  return (
+    <div className="px-4 pb-8 pt-3">
+      <div className="flex h-10 rounded-[9px] bg-black/5 p-0.5 text-sm font-bold">
+        <Link href="/courses" className={`flex flex-1 items-center justify-center rounded-lg ${mine ? '' : 'border border-[#e8eef2] bg-white'}`}>
+          사용자 코스
+        </Link>
+        <Link href="/courses?tab=mine" className={`flex flex-1 items-center justify-center rounded-lg ${mine ? 'border border-[#e8eef2] bg-white' : ''}`}>
+          내 코스
+        </Link>
+      </div>
+      <div className="mt-3 flex h-10 items-center gap-2 rounded-xl border border-[#e8eef2] px-3 text-base font-bold text-[#a4adb2]">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
+          <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="1.7" />
+          <path d="M15.4 15.4 20.2 20.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+        작품명으로 검색
+      </div>
+      <button type="button" className="mt-3 inline-flex h-9 items-center gap-1 rounded-full border border-[#e8eef2] px-3 text-sm font-bold text-[#464a4d]">
+        국가, 지역 선택
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {mine && saved.length === 0 ? (
+        <section className="mt-10 text-center">
+          <p className="text-lg font-bold">아직 담은 코스가 없어요.</p>
+          <p className="mt-2 text-sm font-bold text-[#464a4d]">나만의 성지순례 지도를 제작해보세요.</p>
+          <Link href="/courses/mine/new/edit" className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+            나만의 코스 만들기
+          </Link>
+        </section>
+      ) : null}
+
+      {mine && saved.length > 0 ? (
+        <div className="mt-4 flex flex-col gap-4">
+          {saved.map((course) => {
+            const visited = course.stops.filter((stop) => visits.some((visit) => visit.placeId === stop.placeId)).length;
+            const progress = course.stops.length ? Math.round((visited / course.stops.length) * 100) : 0;
+            const address = placeById(course.stops[0]?.placeId)?.address;
+            return (
+              <CourseCard
+                key={course.id}
+                id={course.id}
+                title={course.title || '제목 없는 코스'}
+                region={address ? regionName(address) : '장소 없음'}
+                count={`총 ${course.stops.length}곳`}
+                href={`/courses/mine/${course.id}`}
+                progress={progress}
+              />
+            );
+          })}
+          <Link href="/courses/mine/new/edit" className="flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+            나만의 코스 만들기
+          </Link>
+        </div>
+      ) : null}
+
+      {mine && saved.length === 0 ? (
+        <>
+          <h2 className="mt-8 text-xl font-bold">처음이라면 이 코스부터</h2>
+          <div className="mt-4 flex flex-col gap-4">
+            <CourseCard id="suwon" title="수원 행궁동 그해우리는 촬영지 탐방" region="경기 수원시" count="총 6곳" href="/courses/suwon" />
+          </div>
+        </>
+      ) : null}
+
+      {mine ? null : (
+        <div className="mt-4 flex flex-col gap-4">
+          {PUBLIC_COURSES.map((course) => (
+            <CourseCard key={course.id} {...course} href={`/courses/${course.id}`} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function CoursesPage() {
+  return (
+    <Suspense fallback={<div className="p-4">코스를 불러오는 중...</div>}>
+      <CoursesBody />
+    </Suspense>
+  );
+}
