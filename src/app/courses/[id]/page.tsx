@@ -3,48 +3,53 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CourseRouteMap, routeForStops } from '@/components/google-map';
+import { CoursePhotoReel, courseGallery } from '@/components/course-cover';
+import { CourseLinkChip } from '@/components/course-link';
 import { MapPin, Photo } from '@/components/photo';
+import { contentOf, courseOf, courseSummary, placeOf } from '@/lib/catalog-view';
+import { emptyStopNote } from '@/lib/catalog';
+import { useCatalog } from '@/lib/use-catalog';
 
 type PageProps = { params: Promise<{ id: string }> };
 
-const TABS = ['전체', '1일차', '2일차'] as const;
-
-const DAY1 = [
-  {
-    name: '국연수의 집',
-    address: '경기 수원시 영통구 57로 67',
-    badge: '26.11.20 방문',
-    photos: ['yeonsu-gate', 'yeonsu-shutter', 'yeonsu-yard'],
-    note: '드라마 속 연수의 집입니다.',
-    tips: ['위치 정확해요'],
-  },
-  {
-    name: '최웅의 집',
-    address: '경기 수원시 영통구 57로 67',
-  },
-  {
-    name: '수원 화성행궁',
-    address: '경기 수원시 팔달구 정조로 825',
-  },
-];
-
-const DAY2 = [
-  { name: '행궁동 골목', address: '경기 수원시 팔달구 행궁로' },
-  { name: '수원 화성', address: '경기 수원시 팔달구 장안동' },
-  { name: '팔달문', address: '경기 수원시 팔달구 정조로' },
-];
+const MAP_PADDING = { top: 24, right: 24, bottom: 24, left: 24 };
 
 export default function CourseDetailPage({ params }: PageProps) {
   const { id } = React.use(params);
   const router = useRouter();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('전체');
-  const showDay1 = tab === '전체' || tab === '1일차';
-  const showDay2 = tab === '2일차';
+  const { catalog, error } = useCatalog();
+  const [tab, setTab] = useState('all');
+  const course = courseOf(catalog, id);
+
+  if (!catalog) {
+    return <div className="p-4 text-sm font-bold text-[#464a4d]">{error || '코스를 불러오는 중...'}</div>;
+  }
+
+  if (!course) {
+    return (
+      <div className="px-4 pt-4">
+        <button type="button" onClick={() => router.push('/courses')} className="mb-8 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a]" aria-label="뒤로">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <p className="text-center text-lg font-bold">코스를 찾지 못했습니다.</p>
+      </div>
+    );
+  }
+
+  const summary = courseSummary(catalog, course);
+  const content = contentOf(catalog, course.contentId);
+  const days = Array.from({ length: course.dayCount }, (_, index) => index + 1);
+  const visibleDays = tab === 'all' ? days : days.filter((day) => String(day) === tab);
+  const routeStops = tab === 'all' ? course.stops : course.stops.filter((stop) => String(stop.day) === tab);
+  const photos = courseGallery(course.stops, course.entries, course.cover);
 
   return (
-    <div className="pb-8">
+    <div className="pb-28">
       <div className="relative h-56 bg-[#d9e2ea]">
-        <Photo seed={`course-cover-${id}`} alt="그해우리는 성지순례 코스" />
+        <CoursePhotoReel photos={photos} label={course.title} />
         <button
           type="button"
           onClick={() => router.back()}
@@ -55,59 +60,100 @@ export default function CourseDetailPage({ params }: PageProps) {
             <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <span className="absolute bottom-3 right-3 rounded-lg bg-black/60 px-2 py-1 text-xs font-bold text-white">1/12</span>
       </div>
 
       <div className="px-4 pt-4">
+        {!course.published ? <p className="mb-3 rounded-lg bg-[#fff6e8] px-3 py-2 text-xs font-bold text-[#8a5a00]">비공개 코스입니다. 앱 목록에는 나오지 않습니다.</p> : null}
         <div className="flex items-center gap-2">
           <span className="h-9 w-9 overflow-hidden rounded-full bg-[#d9e2ea]">
-            <Photo seed="sojuhanjan" alt="" />
+            <Photo seed={course.author || '콘팟'} alt="" />
           </span>
-          <div>
-            <p className="text-sm font-bold">sojuhanjan</p>
-            <p className="text-xs font-bold text-[#8b9399]">리뷰 4개 · 사진 32장</p>
-          </div>
+          <p className="text-sm font-bold">{course.author || '콘팟'}</p>
         </div>
 
         <p className="mt-3 flex items-center gap-1 text-sm font-bold text-[#464a4d]">
           <MapPin />
-          경기 수원시 · <span className="text-[#6f31f9]">총 6곳</span>
+          {summary.region} · <span className="text-[#6f31f9]">총 {summary.count}곳</span>
         </p>
-        <h1 className="mt-1 text-xl font-bold">그해우리는 성지순례 코스</h1>
-        <p className="mt-2 text-sm font-bold text-[#464a4d]">가을에 다녀온 그해우리는 성지순례 코스입니다 :)</p>
+        <h1 className="mt-1 text-xl font-bold">{course.title}</h1>
+        {course.subtitle ? <p className="mt-1 text-sm font-bold text-[#464a4d]">{course.subtitle}</p> : null}
+        {content ? <p className="mt-1 text-sm font-bold text-[#6f31f9]">{content.title}</p> : null}
+        {course.intro ? <p className="mt-2 text-sm font-bold text-[#464a4d]">{course.intro}</p> : null}
+        {course.links.map((link) => (
+          <CourseLinkChip key={link} link={link} />
+        ))}
 
-        <a
-          href="https://www.instagram.com/p/DFEp0000000/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 flex h-9 items-center gap-1.5 rounded-full bg-[#f5f1ff] px-3 text-sm font-bold text-[#6f31f9]"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
-            <path d="M10 13a5 5 0 0 0 7.07.07l2.12-2.12a5 5 0 0 0-7.07-7.07L10.5 5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            <path d="M14 11a5 5 0 0 0-7.07-.07L4.8 13.05a5 5 0 0 0 7.07 7.07L13.5 18.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-          <span className="truncate">https://www.instagram.com/p/DFEp...</span>
-        </a>
-
-        <div className="mt-5 flex gap-4 text-base font-bold">
-          {TABS.map((item) => (
-            <button key={item} type="button" onClick={() => setTab(item)} className={tab === item ? 'border-b-2 border-[#17191a] pb-1 text-[#17191a]' : 'pb-1 text-[#a4adb2]'}>
-              {item}
+        <div className="scrollbar-none mt-5 flex gap-4 overflow-x-auto text-base font-bold">
+          <button type="button" onClick={() => setTab('all')} className={tab === 'all' ? 'border-b-2 border-[#17191a] pb-1 text-[#17191a]' : 'pb-1 text-[#a4adb2]'}>
+            전체
+          </button>
+          {days.map((day) => (
+            <button key={day} type="button" onClick={() => setTab(String(day))} className={tab === String(day) ? 'border-b-2 border-[#17191a] pb-1 text-[#17191a]' : 'pb-1 text-[#a4adb2]'}>
+              {day}일차
             </button>
           ))}
         </div>
       </div>
 
-      <div className="mt-4 h-44 bg-[#d9e2ea]">
-        <div className="relative h-full">
-          <Photo seed="user-course-map" alt="" />
-          <span className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#2f80ed] shadow" />
-        </div>
+      <div className="relative mt-4 h-44 overflow-hidden bg-[#d9e2ea]">
+        <CourseRouteMap days={routeForStops(routeStops, (placeId) => placeOf(catalog, placeId))} padding={MAP_PADDING} markerScale={8} />
       </div>
 
-      <div className="px-4 pb-20 pt-4">
-        {showDay1 ? <DaySection title="1일차" count={DAY1.length} places={DAY1} /> : null}
-        {showDay2 ? <DaySection title="2일차" count={DAY2.length} places={DAY2} /> : null}
+      <div className="flex flex-col gap-8 px-4 pb-4 pt-4">
+        {visibleDays.map((day) => {
+          const stops = course.stops.filter((stop) => stop.day === day).sort((a, b) => a.order - b.order);
+          return (
+            <section key={day}>
+              <p className="text-sm font-bold">
+                {day}일차 <span className="text-[#6f31f9]">{stops.length}곳</span>
+              </p>
+              {stops.length === 0 ? <p className="mt-3 text-sm font-bold text-[#8b9399]">이 일차에 장소가 없어요.</p> : null}
+              <div className="mt-4 flex flex-col gap-5">
+                {stops.map((stop, index) => {
+                  const place = placeOf(catalog, stop.placeId);
+                  if (!place) return null;
+                  const note = course.entries?.[stop.placeId] ?? emptyStopNote();
+                  const photos = note.photos;
+                  return (
+                    <article key={stop.placeId} className="flex gap-3">
+                      <span className="w-4 pt-0.5 text-lg font-bold">{index + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        {catalog?.places.some((item) => item.id === place.id) ? (
+                          <Link href={`/places/${place.id}`} className="text-base font-bold">
+                            {place.name}
+                          </Link>
+                        ) : (
+                          <p className="text-base font-bold">{place.name}</p>
+                        )}
+                        <p className="text-xs font-bold text-[#8b9399]">{place.address}</p>
+                        {note.rating > 0 ? <p className="mt-1 text-sm font-bold text-[#6f31f9]">{'★'.repeat(note.rating)}{'☆'.repeat(5 - note.rating)}</p> : null}
+                        {photos.length > 0 ? (
+                          <div className="mt-3 grid grid-cols-3 gap-2">
+                            {photos.slice(0, 3).map((photo) => (
+                              <div key={photo} className="h-20 overflow-hidden rounded-lg bg-[#d9e2ea]">
+                                <Photo src={photo} alt={place.name} />
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                        {note.description ? <p className="mt-2 text-sm font-bold">{note.description}</p> : null}
+                        {note.tips.length > 0 ? (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {note.tips.map((tip) => (
+                              <span key={tip} className="rounded-full border border-[#6f31f9] bg-[#f5f1ff] px-2 py-1 text-xs font-bold text-[#6f31f9]">
+                                {tip}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
       </div>
       <div className="fixed bottom-14 left-1/2 z-20 w-full max-w-[360px] -translate-x-1/2 bg-white px-4 py-3">
         <Link href="/login" className="flex h-12 items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white">
@@ -115,59 +161,5 @@ export default function CourseDetailPage({ params }: PageProps) {
         </Link>
       </div>
     </div>
-  );
-}
-
-function DaySection({
-  title,
-  count,
-  places,
-}: {
-  title: string;
-  count: number;
-  places: { name: string; address: string; badge?: string; photos?: string[]; note?: string; tips?: string[] }[];
-}) {
-  return (
-    <section>
-      <div className="flex items-center justify-between text-sm font-bold">
-        <p>
-          {title} <span className="text-[#6f31f9]">{count}곳</span>
-        </p>
-        <p className="text-[#8b9399]">{title === '1일차' ? '총 이동 약 1시간 · 4.2km' : '총 이동 약 40분 · 2.1km'}</p>
-      </div>
-      <div className="mt-4 flex flex-col gap-5">
-        {places.map((place, index) => (
-          <article key={place.name} className="flex gap-3">
-            <span className="w-4 pt-0.5 text-lg font-bold">{index + 1}</span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-base font-bold">{place.name}</p>
-                {place.badge ? <span className="shrink-0 rounded-md bg-[#22c55e] px-2 py-1 text-[11px] font-bold text-white">{place.badge}</span> : null}
-              </div>
-              <p className="text-xs font-bold text-[#8b9399]">{place.address}</p>
-              {place.photos ? (
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  {place.photos.map((seed) => (
-                    <div key={seed} className="h-20 overflow-hidden rounded-lg bg-[#d9e2ea]">
-                      <Photo seed={seed} alt={place.name} />
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {place.note ? <p className="mt-3 text-sm font-bold">{place.note}</p> : null}
-              {place.tips ? (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {place.tips.map((tip) => (
-                    <span key={tip} className="rounded-full bg-[#6f31f9] px-3 py-1.5 text-xs font-bold text-white">
-                      {tip}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
   );
 }

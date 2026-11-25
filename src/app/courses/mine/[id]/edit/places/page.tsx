@@ -3,13 +3,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
 import { Photo } from '@/components/photo';
 import { addStop, getCourse, loadSavedPlaces, subscribeCourses, type MyCourse } from '@/lib/course-store';
-import { placeKeywords } from '@/lib/catalog-view';
+import { placeKeywords, placeOf } from '@/lib/catalog-view';
+import { saveGeneralPlace } from '@/lib/general-places';
+import type { Place } from '@/lib/catalog';
 import { useCatalog } from '@/lib/use-catalog';
 import { useSheetHandoff } from '@/lib/sheet-motion';
 
 type PageProps = { params: Promise<{ id: string }> };
+type GooglePlace = { placeId: string; name: string; address: string };
 
 export default function AddPlacePage({ params }: PageProps) {
   const { id } = React.use(params);
@@ -24,6 +28,10 @@ export default function AddPlacePage({ params }: PageProps) {
   const [day, setDay] = useState(1);
   const [course, setCourse] = useState<MyCourse | null>(null);
   const [query, setQuery] = useState('');
+  const [googlePlaces, setGooglePlaces] = useState<GooglePlace[]>([]);
+  const [searchError, setSearchError] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
 
   useEffect(() => {
     const value = Number(new URLSearchParams(window.location.search).get('day') || '1');
@@ -39,14 +47,106 @@ export default function AddPlacePage({ params }: PageProps) {
     return subscribeCourses(load);
   }, [id]);
 
+  const routeDays: RouteDay[] = Array.from({ length: course?.dayCount || 1 }, (_, index) => index + 1).flatMap((item) => {
+    const stops = (course?.stops ?? [])
+      .filter((stop) => stop.day === item)
+      .sort((a, b) => a.order - b.order)
+      .flatMap((stop) => {
+        const place = placeOf(catalog, stop.placeId);
+        if (!place || place.lat == null || place.lng == null) return [];
+        return [{ id: place.id, name: place.name, lat: place.lat, lng: place.lng, order: stop.order }];
+      });
+    return stops.length ? [{ day: item, color: dayRouteColor(item), stops }] : [];
+  });
+  const mapPadding = {
+    top: 24,
+    right: 28,
+    bottom: Math.round(sheetHeight ?? 420),
+    left: 28,
+  };
+
   const keyword = query.trim();
   const places = (catalog?.places ?? []).filter((place) => {
     if (keyword) {
       const haystack = [place.name, place.address, ...(catalog ? placeKeywords(catalog, place) : [])].join(' ');
-      return haystack.includes(keyword);
+      return haystack.toLowerCase().includes(keyword.toLowerCase());
     }
     return savedOnly ? savedIds.includes(place.id) : place.status === 'active';
   });
+  const knownGoogleIds = new Set((catalog?.places ?? []).map((place) => place.googlePlaceId).filter(Boolean));
+  const googleResults = keyword ? googlePlaces.filter((place) => !knownGoogleIds.has(place.placeId)) : [];
+
+  useEffect(() => {
+    if (!keyword) {
+      setGooglePlaces([]);
+      setSearchError('');
+      setSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setSearching(true);
+      fetch(`/api/places/search?q=${encodeURIComponent(keyword)}`, { signal: controller.signal })
+        .then((response) => (response.ok ? response.json() : { places: [], error: 'places-failed' }))
+        .then((body: { places?: GooglePlace[]; error?: string }) => {
+          if (controller.signal.aborted) return;
+          setGooglePlaces(body.places ?? []);
+          setSearchError(body.error === 'places-denied' ? '구글 장소 검색이 거절되었습니다. 서버 키에 Places API (New)가 허용돼 있는지 확인해 주세요.' : '');
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setGooglePlaces([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearching(false);
+        });
+    }, 300);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [keyword]);
+
+  const addCatalogPlace = (placeId: string) => {
+    addStop(id, placeId, day);
+    router.push(`/courses/mine/${id}/edit/days`);
+  };
+
+  const addGooglePlace = async (hit: GooglePlace) => {
+    const existing = catalog?.places.find((place) => place.googlePlaceId === hit.placeId);
+    if (existing) {
+      addCatalogPlace(existing.id);
+      return;
+    }
+    setAddingId(hit.placeId);
+    const response = await fetch(`/api/places/google?placeId=${encodeURIComponent(hit.placeId)}`);
+    const body = (await response.json().catch(() => null)) as { id?: string; name?: string; address?: string; lat?: number; lng?: number } | null;
+    if (!response.ok || !body?.id || !body.name || body.lat == null || body.lng == null) {
+      setAddingId(null);
+      return;
+    }
+    const place: Place = {
+      id: `g-${body.id}`,
+      name: body.name,
+      nameLocal: '',
+      regionId: '',
+      address: body.address ?? hit.address,
+      lat: body.lat,
+      lng: body.lng,
+      googlePlaceId: body.id,
+      contentIds: [],
+      featuredContentId: null,
+      hashtags: [],
+      nearbyName: '',
+      nearbyDistanceM: null,
+      status: 'active',
+      photos: [],
+      transit: [],
+      videos: [],
+    };
+    saveGeneralPlace(place);
+    addStop(id, place.id, day);
+    router.push(`/courses/mine/${id}/edit/days`);
+  };
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -97,7 +197,7 @@ export default function AddPlacePage({ params }: PageProps) {
         <span className="relative z-10 ml-auto text-base font-bold text-[#6f31f9]">저장</span>
       </div>
       <div ref={containerRef} className="relative min-h-0 flex-1 bg-[#d9e2ea]">
-      <Photo seed="course-day-map" alt="" className="absolute inset-0" />
+      {routeDays.length ? <CourseRouteMap days={routeDays} interactive padding={mapPadding} /> : null}
       <section
         ref={sheetRef}
         className={`absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-[20px] bg-white ${motion ? 'transition-[height] duration-300 ease-out' : ''}`}
@@ -150,13 +250,49 @@ export default function AddPlacePage({ params }: PageProps) {
           </button>
         </div>
         <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-          {places.length > 0 ? (
+          {keyword && searchError ? <p className="mt-4 text-sm font-bold text-[#d92d20]">{searchError}</p> : null}
+          {keyword ? (
+            places.length || googleResults.length ? (
+              <div className="mt-4 flex flex-col gap-4">
+                {places.map((place) => {
+                  const added = course?.stops.some((stop) => stop.placeId === place.id) ?? false;
+                  return (
+                    <article key={place.id} className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-base font-bold">{place.name}</p>
+                        <p className="text-xs font-bold text-[#464a4d]">{place.address}</p>
+                      </div>
+                      <button type="button" disabled={added || addingId !== null} onClick={() => addCatalogPlace(place.id)} className="rounded-lg bg-[#f5f1ff] px-3 py-2 text-sm font-bold text-[#6f31f9] disabled:text-[#a4adb2]">
+                        {added ? '추가됨' : '추가'}
+                      </button>
+                    </article>
+                  );
+                })}
+                {googleResults.map((place) => {
+                  const added = course?.stops.some((stop) => stop.placeId === `g-${place.placeId}`) ?? false;
+                  return (
+                    <article key={place.placeId} className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-base font-bold">{place.name}</p>
+                        <p className="text-xs font-bold text-[#464a4d]">{place.address}</p>
+                      </div>
+                      <button type="button" disabled={added || addingId !== null} onClick={() => addGooglePlace(place)} className="rounded-lg bg-[#f5f1ff] px-3 py-2 text-sm font-bold text-[#6f31f9] disabled:text-[#a4adb2]">
+                        {added ? '추가됨' : addingId === place.placeId ? '추가 중' : '추가'}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-6 text-sm font-bold text-[#8b9399]">{searching ? '검색 중...' : searchError || '검색 결과가 없어요.'}</p>
+            )
+          ) : places.length > 0 ? (
             <div className="mt-4 flex flex-col gap-4">
               {places.map((place) => {
                 const added = course?.stops.some((stop) => stop.placeId === place.id) ?? false;
                 return (
                 <article key={place.id} className="flex items-center gap-3">
-                  <div className="h-[86px] w-[86px] shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
                     <Photo seed={place.id} src={place.photos[0]?.url} alt={place.name} />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -166,10 +302,7 @@ export default function AddPlacePage({ params }: PageProps) {
                   <button
                     type="button"
                     disabled={added}
-                    onClick={() => {
-                      addStop(id, place.id, day);
-                      router.push(`/courses/mine/${id}/edit/days`);
-                    }}
+                    onClick={() => addCatalogPlace(place.id)}
                     className="rounded-lg bg-[#f5f1ff] px-3 py-2 text-sm font-bold text-[#6f31f9] disabled:text-[#a4adb2]"
                   >
                     {added ? '추가됨' : '추가'}
@@ -178,8 +311,6 @@ export default function AddPlacePage({ params }: PageProps) {
                 );
               })}
             </div>
-          ) : keyword ? (
-            <p className="mt-6 text-sm font-bold text-[#8b9399]">검색 결과가 없어요.</p>
           ) : null}
         </div>
       </section>

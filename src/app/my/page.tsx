@@ -1,11 +1,43 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Photo, PlacePhotoCard } from '@/components/photo';
+import { CreateCourseLink } from '@/components/create-course-link';
 import { loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
+import { loadProfile, saveProfile, type UserProfile } from '@/lib/profile-store';
 import { contentOf, placeOf, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
+import { logout } from '@/app/my/logout';
+
+type Account = { id: string; name: string; image: string };
+
+function readPhoto(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => {
+      const max = 400;
+      const scale = Math.min(1, max / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        URL.revokeObjectURL(url);
+        reject(new Error('canvas'));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.7));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('image'));
+    };
+    image.src = url;
+  });
+}
 
 function SectionHeading({ children }: { children: string }) {
   return (
@@ -63,6 +95,11 @@ export default function MyPage() {
   const { catalog } = useCatalog();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [profile, setProfile] = useState<UserProfile>({ nickname: '', photo: '' });
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const photoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const load = () => {
@@ -71,6 +108,24 @@ export default function MyPage() {
     };
     load();
     return subscribeCourses(load);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/session')
+      .then((response) => response.json())
+      .then((session) => {
+        if (cancelled) return;
+        const user = session?.user as { name?: string | null; email?: string | null; image?: string | null } | undefined;
+        if (!user) return;
+        const next = { id: user.email || user.name || 'user', name: user.name || '콘팟', image: user.image || '' };
+        setAccount(next);
+        setProfile(loadProfile(next.id));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const saved = savedIds.flatMap((id) => {
@@ -83,13 +138,85 @@ export default function MyPage() {
     return place ? [{ place, date: visit.date }] : [];
   });
 
+  const nickname = profile.nickname || account?.name || '콘팟';
+  const photo = profile.photo || account?.image || '';
+
+  const saveNickname = () => {
+    if (!account) return;
+    const next = { ...profile, nickname: draftName.trim() };
+    setProfile(next);
+    saveProfile(account.id, next);
+    setEditingName(false);
+  };
+
   return (
-    <div className="pb-8 pt-4">
+    <div className="pb-28 pt-4">
       <div className="flex flex-col items-center">
         <div className="h-16 w-16 overflow-hidden rounded-full bg-[#d9e2ea]">
-          <Photo seed="conpot-profile" alt="" />
+          <Photo seed={nickname} src={photo || undefined} alt="" />
         </div>
-        <p className="mt-2 text-base font-bold">콘팟</p>
+        {editingName ? (
+          <form
+            className="mt-2 flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveNickname();
+            }}
+          >
+            <input
+              value={draftName}
+              onChange={(event) => setDraftName(event.target.value)}
+              aria-label="닉네임"
+              className="h-9 w-36 rounded-xl border border-[#e8eef2] px-3 text-base font-bold outline-none"
+            />
+            <button type="submit" className="text-sm font-bold text-[#6f31f9]">
+              저장
+            </button>
+          </form>
+        ) : (
+          <p className="mt-2 text-base font-bold">{nickname}</p>
+        )}
+        {account ? (
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDraftName(nickname);
+                setEditingName(true);
+              }}
+              className="rounded-full border border-[#e8eef2] px-3 py-1.5 text-xs font-bold text-[#464a4d]"
+            >
+              닉네임 변경
+            </button>
+            <button
+              type="button"
+              onClick={() => photoRef.current?.click()}
+              className="rounded-full border border-[#e8eef2] px-3 py-1.5 text-xs font-bold text-[#464a4d]"
+            >
+              프로필 사진 변경
+            </button>
+            <input
+              ref={photoRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file || !account) return;
+                readPhoto(file)
+                  .then((nextPhoto) => {
+                    setProfile((current) => {
+                      const next = { ...current, photo: nextPhoto };
+                      saveProfile(account.id, next);
+                      return next;
+                    });
+                  })
+                  .catch(() => undefined);
+              }}
+            />
+          </div>
+        ) : null}
       </div>
       <SectionHeading>저장한 장소</SectionHeading>
       {saved.length > 0 ? (
@@ -111,9 +238,9 @@ export default function MyPage() {
         <p className="px-4 pt-3 text-sm font-bold text-[#8b9399]">저장한 장소가 없어요.</p>
       )}
       <div className="px-4">
-        <Link href="/courses/mine/new/edit" className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+        <CreateCourseLink className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
           나만의 코스 만들기
-        </Link>
+        </CreateCourseLink>
       </div>
       {visited.length > 0 ? (
         <>
@@ -136,6 +263,13 @@ export default function MyPage() {
         </>
       ) : null}
       <SectionHeading>완주한 코스</SectionHeading>
+      {account ? (
+        <form action={logout} className="px-4 pt-10">
+          <button type="submit" className="flex h-12 w-full items-center justify-center rounded-xl border border-[#e8eef2] text-base font-bold text-[#464a4d]">
+            로그아웃
+          </button>
+        </form>
+      ) : null}
     </div>
   );
 }

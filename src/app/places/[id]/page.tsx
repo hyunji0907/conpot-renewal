@@ -1,20 +1,18 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GoogleMapView } from '@/components/google-map';
-import { CourseRow, Photo } from '@/components/photo';
+import { GoogleMapView, routeForStops } from '@/components/google-map';
+import { CourseRow, Photo, PlayIcon } from '@/components/photo';
 import { isPlaceSaved, markVisit, placeRating, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
-import { contentLabel, contentOf, formatMeters, placeOf, transitLabel } from '@/lib/catalog-view';
+import { contentLabel, contentOf, courseUpdatedLabel, formatMeters, placeOf, publicCourses, transitLabel } from '@/lib/catalog-view';
+import type { PlaceTransit } from '@/lib/catalog';
+import { youtubeId, youtubeThumbnail } from '@/lib/video';
 import { useCatalog } from '@/lib/use-catalog';
 
 type PageProps = { params: Promise<{ id: string }> };
-
-const COURSES = [
-  { title: '도깨비 팬이라면 가봐야 할', subtitle: '촬영지 성지순례 코스', seed: 'goblin-course', meta: '오늘' },
-  { title: '도깨비 명장면이 탄생한', subtitle: '주문진 해변 여행', seed: 'jumunjin-course', meta: '10월 26일' },
-  { title: '드라마 <도깨비>의 국내', subtitle: '촬영지만 모아보기', seed: 'goblin-korea', meta: '10월 26일' },
-];
+type AutoTransit = PlaceTransit;
 
 function VideoStrip({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -60,6 +58,7 @@ export default function PlacePage({ params }: PageProps) {
   const [visitDate, setVisitDate] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [rating, setRating] = useState(0);
+  const [autoTransit, setAutoTransit] = useState<AutoTransit[] | null>(null);
 
   useEffect(() => {
     if (!place) return;
@@ -78,6 +77,23 @@ export default function PlacePage({ params }: PageProps) {
     setVisitDate(visitFor(place.id)?.date ?? null);
     setVisitOpen(true);
   };
+
+  useEffect(() => {
+    if (!place || place.lat == null || place.lng == null) {
+      setAutoTransit(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(`/api/places/transit?lat=${place.lat}&lng=${place.lng}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { transit?: AutoTransit[] } | null) => {
+        if (!controller.signal.aborted) setAutoTransit(body?.transit ?? null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAutoTransit(null);
+      });
+    return () => controller.abort();
+  }, [place]);
 
   useEffect(() => {
     if (!visitOpen) return;
@@ -142,10 +158,11 @@ export default function PlacePage({ params }: PageProps) {
         <VideoStrip>
           {place.videos.map((video) => (
             <a key={video.url || video.label} href={video.url || undefined} target="_blank" rel="noopener noreferrer" className="w-[126px] shrink-0">
-              <div className="h-[74px] overflow-hidden rounded-lg bg-[#d9e2ea]">
-                <Photo seed={video.label} src={video.thumbnail || undefined} alt={video.label} />
+              <div className="relative h-[74px] overflow-hidden rounded-lg bg-[#d9e2ea]">
+                <Photo seed={video.label} src={video.thumbnail || (youtubeId(video.url) ? youtubeThumbnail(youtubeId(video.url)) : undefined)} alt={video.label} />
+                <PlayIcon />
               </div>
-              <p className="mt-1 text-sm font-bold">{video.label}</p>
+              <p className="mt-1 line-clamp-2 text-sm font-bold">{video.label}</p>
             </a>
           ))}
         </VideoStrip>
@@ -195,11 +212,11 @@ export default function PlacePage({ params }: PageProps) {
             </p>
           </>
         ) : null}
-        {place.transit.length > 0 ? (
+        {(autoTransit ?? (place.lat == null || place.lng == null ? place.transit : [])).length > 0 ? (
           <>
             <p className="mt-4 text-base font-bold">대중교통</p>
             <div className="mt-2 flex flex-col gap-1.5">
-              {place.transit.map((item) => (
+              {(autoTransit ?? place.transit).map((item) => (
                 <p key={`${item.kind}-${item.name}`} className="flex items-center justify-between text-sm font-bold text-[#464a4d]">
                   <span>{transitLabel(item)}</span>
                   <span>{formatMeters(item.distanceM)}</span>
@@ -211,17 +228,31 @@ export default function PlacePage({ params }: PageProps) {
       </section>
       <section className="px-4 pt-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">사용자들의 코스</h2>
-          <button type="button" className="flex h-8 w-8 items-center justify-center text-[#8b9399]" aria-label="더보기">
+          <h2 className="text-xl font-bold">이 장소가 들어간 코스</h2>
+          <Link href="/courses" className="flex h-8 w-8 items-center justify-center text-[#8b9399]" aria-label="코스 더보기">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="m9 5 7 7-7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-          </button>
+          </Link>
         </div>
         <div className="mt-3 flex flex-col gap-4">
-          {COURSES.map((course) => (
-            <CourseRow key={course.seed} href="/map/courses/goblin" author="dokbokki" {...course} />
-          ))}
+          {publicCourses(catalog)
+            .filter((course) => course.stops.some((stop) => stop.placeId === place.id))
+            .map((course) => (
+              <CourseRow
+                key={course.id}
+                href={`/courses/${course.id}`}
+                title={course.title}
+                subtitle={course.subtitle}
+                author={course.author || '콘팟'}
+                meta={courseUpdatedLabel(course.updatedAt)}
+                cover={course.cover}
+                route={routeForStops(course.stops, (placeId) => placeOf(catalog, placeId))}
+              />
+            ))}
+          {publicCourses(catalog).every((course) => course.stops.every((stop) => stop.placeId !== place.id)) ? (
+            <p className="text-sm font-bold text-[#8b9399]">이 장소가 포함된 공개 코스가 없어요.</p>
+          ) : null}
         </div>
       </section>
       {visitOpen ? (

@@ -2,10 +2,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PlayIcon } from '@/components/photo';
 import { TRANSIT_KINDS, emptyPlace, type Catalog, type Place, type PlaceTransit } from '@/lib/catalog';
 
 const field = 'mt-1 h-10 w-full rounded-xl border border-[#e8eef2] px-3 text-sm font-bold outline-none';
+const DRAFT_KEY = 'conpot.admin-google-place';
+
+export function rememberGooglePlace(draft: Pick<Place, 'name' | 'address' | 'lat' | 'lng' | 'googlePlaceId'>) {
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+}
 
 export function PlaceEditor({ placeId }: { placeId: string }) {
   const router = useRouter();
@@ -15,6 +21,21 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const videoTimers = useRef<number[]>([]);
+
+  useEffect(() => {
+    if (!creating) return;
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    sessionStorage.removeItem(DRAFT_KEY);
+    if (!raw) return;
+    try {
+      const draft = JSON.parse(raw) as Partial<Place>;
+      setPlace({ ...emptyPlace(), ...draft, id: '' });
+    } catch {
+      // 잘못된 초안은 빈 등록 화면으로 둡니다.
+    }
+  }, [creating]);
 
   useEffect(() => {
     fetch('/api/admin/catalog')
@@ -28,6 +49,25 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : '데이터를 불러오지 못했습니다.'));
   }, [creating, placeId]);
 
+  useEffect(() => {
+    if (!ready || !place) return;
+    place.videos.forEach((video, index) => {
+      const url = video.url.trim();
+      if (!url || (video.label && video.thumbnail)) return;
+      loadVideo(url).then((meta) => {
+        if (!meta) return;
+        setPlace((current) => {
+          if (!current) return current;
+          const item = current.videos[index];
+          if (!item || item.url.trim() !== url) return current;
+          const videos = current.videos.slice();
+          videos[index] = { ...item, label: meta.title, thumbnail: meta.thumbnail };
+          return { ...current, videos };
+        });
+      });
+    });
+  }, [ready, place?.id]);
+
   if (error && !ready) return <p className="text-sm font-bold text-[#d92d20]">{error}</p>;
   if (!ready || !place || !catalog) {
     if (ready && !place) return <p className="text-sm font-bold">장소를 찾지 못했습니다.</p>;
@@ -35,6 +75,29 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
   }
 
   const patch = (partial: Partial<Place>) => setPlace({ ...place, ...partial });
+  const fillVideo = (index: number, url: string) => {
+    const trimmed = url.trim();
+    setPlace((current) => {
+      if (!current) return current;
+      const item = current.videos[index];
+      if (!item) return current;
+      return { ...current, videos: replace(current.videos, index, { ...item, url: trimmed }) };
+    });
+    if (!/^https?:\/\//i.test(trimmed)) return;
+    loadVideo(trimmed).then((meta) => {
+      if (!meta) {
+        setError('영상 정보를 가져오지 못했습니다.');
+        return;
+      }
+      setError('');
+      setPlace((current) => {
+        if (!current) return current;
+        const item = current.videos[index];
+        if (!item || item.url.trim() !== trimmed) return current;
+        return { ...current, videos: replace(current.videos, index, { ...item, label: meta.title, thumbnail: meta.thumbnail }) };
+      });
+    });
+  };
 
   const save = async () => {
     setPending(true);
@@ -171,17 +234,49 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
         </label>
       </div>
 
-      <Section title="공식 사진" action="사진 추가" onAction={() => patch({ photos: [...place.photos, { url: '' }] })}>
-        {place.photos.map((photo, index) => (
-          <div key={index} className="flex items-center gap-3">
-            {photo.url ? <img src={photo.url} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#e8eef2]" />}
-            <input className={field + ' mt-0'} value={photo.url} onChange={(event) => patch({ photos: replace(place.photos, index, { url: event.target.value }) })} placeholder="이미지 주소" />
-            <button type="button" className="text-sm font-bold text-[#8b9399]" onClick={() => patch({ photos: place.photos.filter((_, item) => item !== index) })}>
-              삭제
+      <section className="mt-4 rounded-2xl bg-white p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold">공식 사진</h2>
+          <div className="flex gap-3">
+            <button type="button" onClick={() => photoRef.current?.click()} className="text-sm font-bold text-[#6f31f9]">
+              파일 업로드
+            </button>
+            <button type="button" onClick={() => patch({ photos: [...place.photos, { url: '' }] })} className="text-sm font-bold text-[#6f31f9]">
+              링크 추가
             </button>
           </div>
-        ))}
-      </Section>
+        </div>
+        <div className="mt-3 flex flex-col gap-3">
+          {place.photos.map((photo, index) => (
+            <div key={index} className="flex items-center gap-3">
+              {photo.url ? <img src={photo.url} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#e8eef2]" />}
+              {photo.url.startsWith('data:') ? (
+                <p className="min-w-0 flex-1 truncate text-sm font-bold text-[#757b80]">업로드한 사진</p>
+              ) : (
+                <input className={field + ' mt-0'} value={photo.url} onChange={(event) => patch({ photos: replace(place.photos, index, { url: event.target.value }) })} placeholder="이미지 주소" />
+              )}
+              <button type="button" className="text-sm font-bold text-[#8b9399]" onClick={() => patch({ photos: place.photos.filter((_, item) => item !== index) })}>
+                삭제
+              </button>
+            </div>
+          ))}
+        </div>
+        <input
+          ref={photoRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = '';
+            if (!files.length) return;
+            Promise.all(files.map((file) => readPhoto(file)))
+              .then((urls) => setPlace((current) => (current ? { ...current, photos: [...current.photos, ...urls.map((url) => ({ url }))] } : current)))
+              .catch(() => setError('사진을 읽지 못했습니다.'));
+          }}
+        />
+      </section>
 
       <Section title="교통" action="교통 추가" onAction={() => patch({ transit: [...place.transit, { kind: 'subway', name: '', distanceM: null }] })}>
         {place.transit.map((item, index) => (
@@ -204,9 +299,29 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
 
       <Section title="관련 영상" action="영상 추가" onAction={() => patch({ videos: [...place.videos, { label: '', url: '', thumbnail: '' }] })}>
         {place.videos.map((video, index) => (
-          <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-            <input className={field + ' mt-0'} value={video.label} placeholder="라벨" onChange={(event) => patch({ videos: replace(place.videos, index, { ...video, label: event.target.value }) })} />
-            <input className={field + ' mt-0'} value={video.url} placeholder="영상 주소" onChange={(event) => patch({ videos: replace(place.videos, index, { ...video, url: event.target.value }) })} />
+          <div key={index} className="flex items-center gap-3">
+            <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-[#e8eef2]">
+              {video.thumbnail ? <img src={video.thumbnail} alt="" className="h-full w-full object-cover" /> : null}
+              <PlayIcon />
+            </div>
+            <div className="grid min-w-0 flex-1 gap-2">
+              <input
+                className={field + ' mt-0'}
+                value={video.url}
+                placeholder="영상 주소"
+                onChange={(event) => {
+                  const url = event.target.value;
+                  patch({ videos: replace(place.videos, index, { ...video, url }) });
+                  window.clearTimeout(videoTimers.current[index]);
+                  videoTimers.current[index] = window.setTimeout(() => fillVideo(index, url), 500);
+                }}
+                onBlur={(event) => {
+                  window.clearTimeout(videoTimers.current[index]);
+                  fillVideo(index, event.target.value);
+                }}
+              />
+              <p className="truncate text-sm font-bold text-[#464a4d]">{video.label || '주소를 넣으면 제목을 가져옵니다.'}</p>
+            </div>
             <button type="button" className="text-sm font-bold text-[#8b9399]" onClick={() => patch({ videos: place.videos.filter((_, item) => item !== index) })}>
               삭제
             </button>
@@ -239,12 +354,50 @@ function Section({ title, action, onAction, children }: { title: string; action:
   );
 }
 
+function loadVideo(url: string) {
+  return fetch(`/api/places/video?url=${encodeURIComponent(url)}`)
+    .then(async (response) => {
+      if (!response.ok) return null;
+      const body = (await response.json()) as { title?: string; thumbnail?: string };
+      if (!body.title || !body.thumbnail) return null;
+      return { title: body.title, thumbnail: body.thumbnail };
+    })
+    .catch(() => null);
+}
+
 function replace<T>(items: T[], index: number, next: T) {
   return items.map((item, itemIndex) => (itemIndex === index ? next : item));
 }
 
 function splitList(value: string) {
   return value.split(',').map((item) => item.trim()).filter(Boolean);
+}
+
+function readPhoto(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => {
+      const scale = Math.min(1, 800 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        URL.revokeObjectURL(url);
+        reject(new Error('canvas'));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.7));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('image'));
+    };
+    image.src = url;
+  });
 }
 
 function numberOrNull(value: string) {

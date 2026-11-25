@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { defaultCatalog, type Catalog, type Content, type Place, type Region } from '@/lib/catalog';
+import { defaultCatalog, emptyPlace, emptyStopNote, type Catalog, type Content, type HomeContent, type OperatorCourse, type OperatorCourseStop, type OperatorStopNote, type Place, type Region } from '@/lib/catalog';
 
 const filePath = path.join(process.cwd(), 'data', 'catalog.json');
 
@@ -14,9 +14,12 @@ export function readCatalog(): Catalog {
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
     const parsed: unknown = JSON.parse(raw);
-    if (isCatalog(parsed)) return parsed;
-  } catch {
-    // Missing or broken file falls through to the starter catalog.
+    if (isCatalog(parsed)) return withHome(withCourses(parsed));
+  } catch (error) {
+    if (fs.existsSync(filePath)) throw error;
+  }
+  if (fs.existsSync(filePath)) {
+    throw new Error('catalog.json을 읽지 못했습니다. 예시 목록으로 덮어쓰지 않았습니다.');
   }
   writeCatalog(defaultCatalog);
   return structuredClone(defaultCatalog);
@@ -90,7 +93,7 @@ export function deleteContent(id: string) {
 export function savePlace(place: Place) {
   return update((catalog) => {
     if (!place.name.trim()) return { error: '장소 이름을 입력해 주세요.' };
-    if (!catalog.regions.some((region) => region.id === place.regionId)) return { error: '지역을 선택해 주세요.' };
+    if (place.regionId && !catalog.regions.some((region) => region.id === place.regionId)) return { error: '지역을 선택해 주세요.' };
     const contentIds = place.contentIds.filter((id) => catalog.contents.some((content) => content.id === id));
     const next: Place = {
       ...place,
@@ -121,8 +124,164 @@ export function savePlace(place: Place) {
 export function deletePlace(id: string) {
   return update((catalog) => {
     catalog.places = catalog.places.filter((place) => place.id !== id);
+    catalog.courses = catalog.courses.map((course) => ({
+      ...course,
+      stops: reindexStops(course.stops.filter((stop) => stop.placeId !== id)),
+    }));
     return { value: id };
   });
+}
+
+export function saveOperatorCourse(course: OperatorCourse) {
+  return update((catalog) => {
+    if (!course.title.trim()) return { error: '코스 제목을 입력해 주세요.' };
+    const dayCount = Math.max(1, Math.min(14, Math.round(course.dayCount) || 1));
+    const placeIds = new Set(catalog.places.map((place) => place.id));
+    const localIds = new Set((course.places ?? []).filter((place) => place?.id && place.name?.trim()).map((place) => place.id));
+    const seen = new Set<string>();
+    const stops = reindexStops(
+      course.stops.filter((stop) => {
+        if ((!placeIds.has(stop.placeId) && !localIds.has(stop.placeId)) || stop.day < 1 || stop.day > dayCount || seen.has(stop.placeId)) return false;
+        seen.add(stop.placeId);
+        return true;
+      }),
+    );
+    const contentId = course.contentId && catalog.contents.some((content) => content.id === course.contentId) ? course.contentId : null;
+    const next: OperatorCourse = {
+      id: course.id || createId('course'),
+      title: course.title.trim(),
+      subtitle: course.subtitle.trim(),
+      intro: course.intro.trim(),
+      author: '콘팟',
+      contentId,
+      published: Boolean(course.published),
+      featured: Boolean(course.published && course.featured),
+      dayCount,
+      cover: (course.cover ?? '').trim(),
+      links: course.links.map((link) => link.trim()).filter(Boolean),
+      stops,
+      places: courseOnlyPlaces(stops, course.places, placeIds),
+      entries: notesFor(stops, course.entries),
+      updatedAt: new Date().toISOString(),
+    };
+    const index = catalog.courses.findIndex((item) => item.id === next.id);
+    if (index >= 0) catalog.courses[index] = next;
+    else catalog.courses.unshift(next);
+    return { value: next };
+  });
+}
+
+export function deleteOperatorCourse(id: string) {
+  return update((catalog) => {
+    catalog.courses = catalog.courses.filter((course) => course.id !== id);
+    return { value: id };
+  });
+}
+
+export function moveOperatorCourse(id: string, direction: -1 | 1) {
+  return update((catalog) => {
+    const index = catalog.courses.findIndex((course) => course.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= catalog.courses.length) return { value: id };
+    const [course] = catalog.courses.splice(index, 1);
+    catalog.courses.splice(target, 0, course);
+    return { value: id };
+  });
+}
+
+export function saveHome(home: HomeContent) {
+  return update((catalog) => {
+    const heroPhotos = (home.heroPhotos ?? []).map((photo) => photo.trim()).filter(Boolean);
+    const magazineProfileUrl = (home.magazineProfileUrl ?? '').trim();
+    const magazineCards = (home.magazineCards ?? [])
+      .map((card) => ({ image: card.image?.trim() ?? '', url: card.url?.trim() ?? '' }))
+      .filter((card) => card.image);
+    if (magazineCards.some((card) => !card.url)) return { error: '매거진 카드마다 게시글 주소를 넣어 주세요.' };
+    catalog.home = { heroPhotos, magazineProfileUrl, magazineCards };
+    return { value: catalog.home };
+  });
+}
+
+function withHome(catalog: Catalog): Catalog {
+  const home = catalog.home;
+  return {
+    ...catalog,
+    home: {
+      heroPhotos: Array.isArray(home?.heroPhotos) ? home.heroPhotos.filter((photo) => typeof photo === 'string' && photo.trim()) : [],
+      magazineProfileUrl: typeof home?.magazineProfileUrl === 'string' ? home.magazineProfileUrl : '',
+      magazineCards: Array.isArray(home?.magazineCards)
+        ? home.magazineCards.flatMap((card) => {
+            if (!card || typeof card.image !== 'string' || !card.image.trim()) return [];
+            return [{ image: card.image, url: typeof card.url === 'string' ? card.url : '' }];
+          })
+        : [],
+    },
+  };
+}
+
+function withCourses(catalog: Catalog): Catalog {
+  const courses = (Array.isArray(catalog.courses) ? catalog.courses : []).map((course) => ({
+    ...course,
+    subtitle: course.subtitle ?? '',
+    intro: course.intro ?? '',
+    author: course.author || '콘팟',
+    cover: course.cover ?? '',
+    links: course.links ?? [],
+    stops: course.stops ?? [],
+    places: course.places ?? [],
+    entries: course.entries ?? {},
+  }));
+  return { ...catalog, courses };
+}
+
+function courseOnlyPlaces(stops: OperatorCourseStop[], places: Place[] | undefined, catalogIds: Set<string>) {
+  const kept = new Set(stops.map((stop) => stop.placeId));
+  const seen = new Set<string>();
+  return (places ?? []).flatMap((place) => {
+    if (!place?.id || !kept.has(place.id) || catalogIds.has(place.id) || seen.has(place.id) || !place.name?.trim()) return [];
+    seen.add(place.id);
+    return [
+      {
+        ...emptyPlace(),
+        id: place.id,
+        name: place.name.trim(),
+        address: place.address?.trim() ?? '',
+        lat: typeof place.lat === 'number' ? place.lat : null,
+        lng: typeof place.lng === 'number' ? place.lng : null,
+        googlePlaceId: place.googlePlaceId?.trim() ?? '',
+      },
+    ];
+  });
+}
+
+function notesFor(stops: OperatorCourseStop[], entries: Record<string, OperatorStopNote> | undefined) {
+  const kept = new Set(stops.map((stop) => stop.placeId));
+  return Object.fromEntries(
+    Object.entries(entries ?? {})
+      .filter(([placeId]) => kept.has(placeId))
+      .map(([placeId, note]) => {
+        const base = { ...emptyStopNote(), ...note };
+        return [
+          placeId,
+          {
+            rating: Math.max(0, Math.min(5, Math.round(base.rating) || 0)),
+            description: base.description.trim(),
+            tips: base.tips.map((tip) => tip.trim()).filter(Boolean),
+            photos: base.photos.map((photo) => photo.trim()).filter(Boolean),
+          },
+        ];
+      }),
+  );
+}
+
+function reindexStops(stops: OperatorCourseStop[]) {
+  const days = [...new Set(stops.map((stop) => stop.day))].sort((a, b) => a - b);
+  return days.flatMap((day) =>
+    stops
+      .filter((stop) => stop.day === day)
+      .sort((a, b) => a.order - b.order)
+      .map((stop, index) => ({ placeId: stop.placeId, day, order: index + 1 })),
+  );
 }
 
 function createId(prefix: string) {

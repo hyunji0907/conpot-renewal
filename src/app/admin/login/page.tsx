@@ -33,7 +33,7 @@ export default function AdminLoginPage() {
         }}
       >
         <h1 className="text-xl font-bold">콘팟 관리</h1>
-        <p className="mt-2 text-sm font-bold text-[#757b80]">운영자 비밀번호로 장소, 작품, 지역을 관리합니다.</p>
+        <p className="mt-2 text-sm font-bold text-[#757b80]">운영자 비밀번호로 장소, 코스, 작품, 지역을 관리합니다.</p>
         <label className="mt-5 block text-sm font-bold" htmlFor="password">
           비밀번호
         </label>

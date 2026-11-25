@@ -42,6 +42,10 @@ body {
   -webkit-text-stroke: 3px #fff;
 }
 
+.gm-err-container {
+  display: none;
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(100%);

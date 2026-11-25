@@ -1,7 +1,8 @@
-import { TRANSIT_KINDS, type Catalog, type Content, type Place, type PlaceTransit } from '@/lib/catalog';
+import { TRANSIT_KINDS, type Catalog, type Content, type OperatorCourse, type Place, type PlaceTransit } from '@/lib/catalog';
 
 export function placeOf(catalog: Catalog | null, id: string) {
-  return catalog?.places.find((place) => place.id === id) ?? null;
+  if (!catalog || !id) return null;
+  return catalog.places.find((place) => place.id === id) ?? catalog.courses.flatMap((course) => course.places ?? []).find((place) => place.id === id) ?? null;
 }
 
 export function regionOf(catalog: Catalog | null, regionId: string) {
@@ -35,6 +36,43 @@ export function formatMeters(meters: number | null) {
 export function transitLabel(item: PlaceTransit) {
   const kind = TRANSIT_KINDS.find((option) => option.value === item.kind)?.label ?? '기타';
   return `${kind} · ${item.name}`;
+}
+
+export function publicCourses(catalog: Catalog | null) {
+  return (catalog?.courses ?? []).filter((course) => course.published && course.stops.length > 0);
+}
+
+export function featuredCourse(catalog: Catalog | null) {
+  return publicCourses(catalog).find((course) => course.featured) ?? null;
+}
+
+export function courseOf(catalog: Catalog | null, id: string) {
+  return catalog?.courses.find((course) => course.id === id) ?? null;
+}
+
+export function courseSummary(catalog: Catalog | null, course: OperatorCourse) {
+  const counts = new Map<string, number>();
+  for (const stop of course.stops) {
+    const place = placeOf(catalog, stop.placeId);
+    const label = place ? regionOf(catalog, place.regionId)?.label : '';
+    if (!label) continue;
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  let region = '';
+  let best = 0;
+  for (const [label, count] of counts) {
+    if (count > best) {
+      region = label;
+      best = count;
+    }
+  }
+  return { region: region || '지역 없음', count: course.stops.length };
+}
+
+export function courseUpdatedLabel(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
 
 export function markerPosition(places: Place[], place: Place) {

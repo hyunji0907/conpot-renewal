@@ -39,10 +39,50 @@ export type Place = {
   videos: PlaceVideo[];
 };
 
+export type OperatorCourseStop = { placeId: string; day: number; order: number };
+
+export type OperatorStopNote = {
+  rating: number;
+  description: string;
+  tips: string[];
+  photos: string[];
+};
+
+export type OperatorCourse = {
+  id: string;
+  title: string;
+  subtitle: string;
+  intro: string;
+  author: string;
+  contentId: string | null;
+  published: boolean;
+  featured: boolean;
+  dayCount: number;
+  cover: string;
+  links: string[];
+  stops: OperatorCourseStop[];
+  places: Place[];
+  entries: Record<string, OperatorStopNote>;
+  updatedAt: string;
+};
+
+export type HomeMagazineCard = {
+  image: string;
+  url: string;
+};
+
+export type HomeContent = {
+  heroPhotos: string[];
+  magazineProfileUrl: string;
+  magazineCards: HomeMagazineCard[];
+};
+
 export type Catalog = {
   regions: Region[];
   contents: Content[];
   places: Place[];
+  courses: OperatorCourse[];
+  home: HomeContent;
 };
 
 export const CONTENT_TYPES: { value: ContentType; label: string }[] = [
@@ -311,7 +351,33 @@ export const defaultCatalog: Catalog = {
       videos: [],
     },
   ],
+  courses: [],
+  home: { heroPhotos: [], magazineProfileUrl: '', magazineCards: [] },
 };
+
+export function emptyOperatorCourse(): OperatorCourse {
+  return {
+    id: '',
+    title: '',
+    subtitle: '',
+    intro: '',
+    author: '콘팟',
+    contentId: null,
+    published: false,
+    featured: false,
+    dayCount: 1,
+    cover: '',
+    links: [],
+    stops: [],
+    places: [],
+    entries: {},
+    updatedAt: '',
+  };
+}
+
+export function emptyStopNote(): OperatorStopNote {
+  return { rating: 0, description: '', tips: [], photos: [] };
+}
 
 export function emptyPlace(): Place {
   return {

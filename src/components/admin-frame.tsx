@@ -2,8 +2,10 @@ import Link from 'next/link';
 
 const LINKS = [
   { href: '/admin', label: '장소' },
+  { href: '/admin/courses', label: '코스' },
   { href: '/admin/contents', label: '작품' },
   { href: '/admin/regions', label: '지역' },
+  { href: '/admin/home', label: '홈' },
 ];
 
 export function AdminFrame({ children }: { children: React.ReactNode }) {

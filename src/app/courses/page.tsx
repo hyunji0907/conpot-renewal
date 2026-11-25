@@ -3,28 +3,27 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import { CourseRouteMap, routeForStops } from '@/components/google-map';
+import { CreateCourseLink } from '@/components/create-course-link';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
 import { dropMissingStops, loadCourses, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
-import { placeOf, regionOf } from '@/lib/catalog-view';
+import { courseSummary, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 
-const PUBLIC_COURSES = [
-  { id: 'jeonju-2521', title: '전주 스물다섯 스물하나 촬영지 둘러보기', region: '전북 전주시', count: '총 6곳' },
-  { id: 'hita-aot', title: '진격의 거인 성지, 일본 히타 5시간 코스', region: '일본 오이타현 히타', count: '총 6곳' },
-];
+const CARD_PADDING = { top: 16, right: 16, bottom: 16, left: 16 };
 
-function CourseCard({ id, title, region, count, href, progress }: { id: string; title: string; region: string; count: string; href: string; progress?: number }) {
+function CourseCard({ title, region, count, href, author, progress, route = [], cover }: { title: string; region: string; count: string; href: string; author: string; progress?: number; route?: ReturnType<typeof routeForStops>; cover?: string }) {
   return (
     <article className="overflow-hidden rounded-[20px] border border-[#e8eef2]">
-      <div className="h-40 bg-[#d9e2ea]">
-        <Photo seed={id} alt={title} />
+      <div className="relative h-40 bg-[#d9e2ea]">
+        {cover ? <Photo src={cover} alt={title} /> : <CourseRouteMap days={route} markerScale={8} padding={CARD_PADDING} />}
       </div>
       <div className="px-4 py-3">
         <p className="flex items-center gap-2 text-xs font-bold">
           <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">
-            <Photo seed="dokbokki" alt="" />
+            <Photo seed={author} alt="" />
           </span>
-          dokbokki
+          {author}
         </p>
         <Link href={href} className="mt-1 block text-lg font-bold">
           {title}
@@ -52,6 +51,8 @@ function CoursesBody() {
   const tab = useSearchParams().get('tab');
   const mine = tab === 'mine' || tab === 'empty';
   const { catalog } = useCatalog();
+  const published = publicCourses(catalog);
+  const routeFor = (stops: { placeId: string; day: number; order: number }[]) => routeForStops(stops, (placeId) => placeOf(catalog, placeId));
   const [saved, setSaved] = useState<MyCourse[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
 
@@ -98,9 +99,9 @@ function CoursesBody() {
         <section className="mt-10 text-center">
           <p className="text-lg font-bold">아직 담은 코스가 없어요.</p>
           <p className="mt-2 text-sm font-bold text-[#464a4d]">나만의 성지순례 지도를 제작해보세요.</p>
-          <Link href="/courses/mine/new/edit" className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+          <CreateCourseLink className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
             나만의 코스 만들기
-          </Link>
+          </CreateCourseLink>
         </section>
       ) : null}
 
@@ -114,35 +115,61 @@ function CoursesBody() {
             return (
               <CourseCard
                 key={course.id}
-                id={course.id}
                 title={course.title || '제목 없는 코스'}
                 region={region || '장소 없음'}
                 count={`총 ${course.stops.length}곳`}
                 href={`/courses/mine/${course.id}`}
+                author="sojuhanjan"
                 progress={progress}
+                cover={course.cover}
+                route={routeFor(course.stops)}
               />
             );
           })}
-          <Link href="/courses/mine/new/edit" className="flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+          <CreateCourseLink className="flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
             나만의 코스 만들기
-          </Link>
+          </CreateCourseLink>
         </div>
       ) : null}
 
-      {mine && saved.length === 0 ? (
+      {mine && saved.length === 0 && published[0] ? (
         <>
           <h2 className="mt-8 text-xl font-bold">처음이라면 이 코스부터</h2>
           <div className="mt-4 flex flex-col gap-4">
-            <CourseCard id="suwon" title="수원 행궁동 그해우리는 촬영지 탐방" region="경기 수원시" count="총 6곳" href="/courses/suwon" />
+            <CourseCard
+              title={published[0].title}
+              region={courseSummary(catalog, published[0]).region}
+              count={`총 ${courseSummary(catalog, published[0]).count}곳`}
+              href={`/courses/${published[0].id}`}
+              author={published[0].author || '콘팟'}
+              cover={published[0].cover}
+              route={routeFor(published[0].stops)}
+            />
           </div>
         </>
       ) : null}
 
-      {mine ? null : (
+      {mine ? null : !catalog ? (
+        <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">코스를 불러오는 중...</p>
+      ) : published.length === 0 ? (
+        <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">아직 공개된 코스가 없어요.</p>
+      ) : (
         <div className="mt-4 flex flex-col gap-4">
-          {PUBLIC_COURSES.map((course) => (
-            <CourseCard key={course.id} {...course} href={`/courses/${course.id}`} />
-          ))}
+          {published.map((course) => {
+            const summary = courseSummary(catalog, course);
+            return (
+              <CourseCard
+                key={course.id}
+                title={course.title}
+                region={summary.region}
+                count={`총 ${summary.count}곳`}
+                href={`/courses/${course.id}`}
+                author={course.author || '콘팟'}
+                cover={course.cover}
+                route={routeFor(course.stops)}
+              />
+            );
+          })}
         </div>
       )}
     </div>

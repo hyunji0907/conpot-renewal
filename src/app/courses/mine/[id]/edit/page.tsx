@@ -3,10 +3,39 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { LinkIcon, courseLinkHref } from '@/components/course-link';
 import { Photo } from '@/components/photo';
 import { createCourseId, getCourse, saveCourseMeta } from '@/lib/course-store';
 
 type PageProps = { params: Promise<{ id: string }> };
+
+function readPhoto(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => {
+      const max = 800;
+      const scale = Math.min(1, max / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        URL.revokeObjectURL(url);
+        reject(new Error('canvas'));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.7));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('image'));
+    };
+    image.src = url;
+  });
+}
 
 const DAYS = ['1일', '2일', '3일', '4일', '5일', '6일', '7일'];
 const DAY_HEIGHT = 40;
@@ -98,11 +127,10 @@ function ReferenceLinks({ links, onChange }: { links: string[]; onChange: (links
     <div className="mt-2 flex flex-col gap-2">
       {links.map((link, index) => (
         <p key={`${link}-${index}`} className="flex items-center gap-2 rounded-xl bg-[#f5f1ff] px-3 py-2 text-base font-bold text-[#6f31f9]">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
-            <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-          <span className="min-w-0 flex-1 truncate">{link}</span>
+          <a href={courseLinkHref(link)} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-2">
+            <LinkIcon />
+            <span className="min-w-0 flex-1 truncate">{link}</span>
+          </a>
           <button
             type="button"
             aria-label="링크 삭제"
@@ -142,7 +170,9 @@ export default function CourseEditPage({ params }: PageProps) {
   const [intro, setIntro] = useState('');
   const [dayCount, setDayCount] = useState(1);
   const [links, setLinks] = useState<string[]>([]);
+  const [cover, setCover] = useState('');
   const [ready, setReady] = useState(false);
+  const coverRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const course = id === 'new' ? null : getCourse(id);
@@ -151,13 +181,14 @@ export default function CourseEditPage({ params }: PageProps) {
       setIntro(course.intro);
       setDayCount(course.dayCount);
       setLinks(course.links);
+      setCover(course.cover ?? '');
     }
     setReady(true);
   }, [id]);
 
   const persist = () => {
     const nextId = id === 'new' ? createCourseId() : id;
-    saveCourseMeta(nextId, { title: title.trim(), intro: intro.trim(), dayCount, links });
+    saveCourseMeta(nextId, { title: title.trim(), intro: intro.trim(), dayCount, links, cover });
     return nextId;
   };
 
@@ -180,9 +211,21 @@ export default function CourseEditPage({ params }: PageProps) {
       </div>
 
       <p className="mt-5 text-xs font-bold text-[#464a4d]">대표 이미지 설정 (선택)</p>
-      <div className="mt-2 h-[92px] w-[158px] overflow-hidden rounded-xl bg-[#d9e2ea]">
-        <Photo seed="course-cover" alt="대표 이미지" />
-      </div>
+      <button type="button" onClick={() => coverRef.current?.click()} className="mt-2 block h-[92px] w-[158px] overflow-hidden rounded-xl bg-[#d9e2ea]">
+        {cover ? <img src={cover} alt="대표 이미지" className="h-full w-full object-cover" /> : <Photo seed="course-cover" alt="대표 이미지" />}
+      </button>
+      <input
+        ref={coverRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file) return;
+          readPhoto(file).then(setCover).catch(() => undefined);
+        }}
+      />
 
       <label className="mt-4 block text-xs font-bold text-[#464a4d]">
         코스명 입력

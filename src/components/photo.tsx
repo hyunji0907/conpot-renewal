@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { CourseRouteMap, type RouteDay } from '@/components/google-map';
 
 export function MapPin() {
   return (
@@ -6,6 +9,18 @@ export function MapPin() {
       <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
       <circle cx="12" cy="10" r="2.2" stroke="currentColor" strokeWidth="1.8" />
     </svg>
+  );
+}
+
+export function PlayIcon() {
+  return (
+    <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white">
+        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 7.2v9.6l8-4.8-8-4.8Z" fill="currentColor" />
+        </svg>
+      </span>
+    </span>
   );
 }
 
@@ -78,30 +93,37 @@ export function PlacePhotoCard({
   );
 }
 
+const THUMB_PADDING = { top: 14, right: 14, bottom: 14, left: 14 };
+
 export function CourseRow({
   href,
-  seed,
   title,
   subtitle,
   author,
   meta,
+  cover,
+  route = [],
 }: {
   href: string;
-  seed: string;
+  seed?: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   author: string;
   meta?: string;
+  cover?: string;
+  route?: RouteDay[];
+  contentId?: string;
+  regionId?: string;
 }) {
   return (
     <Link href={href} className="flex h-[88px] gap-2">
-      <div className="h-[88px] w-[139px] shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
-        <Photo seed={seed} alt={title} />
+      <div className="relative h-[88px] w-[139px] shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
+        {cover ? <Photo src={cover} alt={title} /> : <CourseRouteMap days={route} markerScale={6} padding={THUMB_PADDING} />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
         <div>
           <p className="truncate text-sm font-bold leading-5">{title}</p>
-          <p className="truncate text-sm font-bold leading-5">{subtitle}</p>
+          {subtitle ? <p className="truncate text-sm font-bold leading-5">{subtitle}</p> : null}
         </div>
         <span className="flex items-center gap-1 text-xs font-bold">
           <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">

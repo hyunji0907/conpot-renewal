@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { CourseRouteMap, routeForStops } from '@/components/google-map';
+import { CreateCourseLink } from '@/components/create-course-link';
 import { CourseRow, MapPin, Photo, PlacePhotoCard } from '@/components/photo';
-import { contentOf, regionOf } from '@/lib/catalog-view';
+import { contentOf, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 
 const HERO_PHOTOS = ['home-hero-sea', 'home-hero-alley', 'home-hero-bridge', 'home-hero-night'];
@@ -59,32 +61,48 @@ function PlaceStrip({ children }: { children: React.ReactNode }) {
   );
 }
 
+function photoSource(photo: string | undefined) {
+  if (!photo) return { seed: HERO_PHOTOS[0] };
+  if (photo.startsWith('data:') || photo.startsWith('http')) return { src: photo };
+  return { seed: photo };
+}
+
 const MAGAZINE_PHOTOS = ['magazine-spring', 'magazine-conan', 'magazine-seoul'];
 const INSTAGRAM_MAGAZINE_URL = 'https://www.instagram.com/';
-
-export const SUGGESTED_COURSES = [
-  { title: '수원 행궁동 그해우리는', subtitle: '촬영지 성지순례 코스', seed: 'suwon-course', meta: '오늘' },
-  { title: '커피프린스 1호점 따라', subtitle: '종로에서 5시간 놀기', seed: 'coffee-prince', meta: '10월 26일' },
-  { title: '전주 스물다섯 스물하나', subtitle: '촬영지 모아보기', seed: 'jeonju-2521', meta: '10월 26일' },
-];
+const THUMB_PADDING = { top: 16, right: 16, bottom: 16, left: 16 };
 
 export default function HomePage() {
   const { catalog } = useCatalog();
   const places = (catalog?.places ?? []).filter((place) => place.status === 'active');
+  const featured = featuredCourse(catalog);
+  const suggested = publicCourses(catalog)
+    .filter((course) => !course.featured)
+    .slice(0, 4);
+  const routeFor = (stops: { placeId: string; day: number; order: number }[]) => routeForStops(stops, (placeId) => placeOf(catalog, placeId));
+  const heroPhotos = catalog?.home?.heroPhotos.length ? catalog.home.heroPhotos : HERO_PHOTOS;
+  const magazineCards = catalog?.home?.magazineCards ?? [];
+  const magazineProfileUrl = catalog?.home?.magazineProfileUrl || INSTAGRAM_MAGAZINE_URL;
   const [current, setCurrent] = useState(0);
   const [outgoing, setOutgoing] = useState<number | null>(null);
   const currentRef = useRef(0);
 
   useEffect(() => {
+    if (currentRef.current < heroPhotos.length) return;
+    currentRef.current = 0;
+    setCurrent(0);
+    setOutgoing(null);
+  }, [heroPhotos.length]);
+
+  useEffect(() => {
     const slide = window.setInterval(() => {
       const prev = currentRef.current;
-      const next = (prev + 1) % HERO_PHOTOS.length;
+      const next = (prev + 1) % heroPhotos.length;
       currentRef.current = next;
       setOutgoing(prev);
       setCurrent(next);
     }, 7000);
     return () => window.clearInterval(slide);
-  }, []);
+  }, [heroPhotos.length]);
 
   useEffect(() => {
     if (outgoing === null) return;
@@ -95,9 +113,7 @@ export default function HomePage() {
   return (
     <div className="pb-6">
       <div className="flex items-center justify-between px-2 pt-3">
-        <div className="h-[45px] w-[45px] overflow-hidden rounded-lg bg-[#d9e2ea]">
-          <Photo seed="conpot-logo" alt="콘팟" />
-        </div>
+        <img src="/conpot-logo.png" alt="콘팟" className="h-[45px] w-[45px] rounded-lg object-cover" />
         <Link href="/login" className="px-2 text-sm font-bold text-[#464a4d]">
           로그인
         </Link>
@@ -107,22 +123,22 @@ export default function HomePage() {
         <div className="absolute inset-0 overflow-hidden">
           {outgoing !== null ? (
             <div key={`out-${outgoing}`} className="absolute inset-0 animate-hero-out">
-              <Photo seed={HERO_PHOTOS[outgoing]} alt="" />
+              <Photo {...photoSource(heroPhotos[outgoing])} alt="" />
             </div>
           ) : null}
           <div key={`in-${current}`} className={`absolute inset-0 ${outgoing !== null ? 'animate-hero-in' : ''}`}>
-            <Photo seed={HERO_PHOTOS[current]} alt="" />
+            <Photo {...photoSource(heroPhotos[current])} alt="" />
           </div>
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[linear-gradient(to_top,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.62)_58%,transparent_100%)]" />
         <div className="absolute inset-x-4 bottom-[18px]">
-          <Link href="/courses/mine/new/edit" className="block text-center">
+          <CreateCourseLink className="block text-center">
             <span className="inline-block bg-gradient-to-b from-white to-[#c9a6ff] bg-clip-text text-[28px] font-bold leading-[1.35] text-transparent">
               나만의 콘텐츠
               <br />
               성지순례 코스 만들기
             </span>
-          </Link>
+          </CreateCourseLink>
           <Link
             href="/map"
             className="mt-3 flex h-10 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-medium text-[#b0b7bc]"
@@ -159,51 +175,69 @@ export default function HomePage() {
         })}
       </PlaceStrip>
 
-      <article className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]">
-        <div className="h-40 bg-[#d9e2ea]">
-          <Photo seed="quebec-goblin" alt="퀘벡 도깨비 촬영지 투어" />
-        </div>
-        <div className="px-4 py-3">
-          <p className="flex items-center gap-2 text-xs font-bold">
-            <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">
-              <Photo seed="dokbokki" alt="" />
-            </span>
-            dokbokki
-          </p>
-          <Link href="/courses/quebec-goblin" className="mt-1 block text-lg font-bold">
-            퀘벡 도깨비 촬영지 투어
-          </Link>
-          <p className="mt-1 flex items-center gap-0.5 text-sm font-bold">
-            <MapPin />
-            <span className="truncate">캐나다 퀘벡 ·</span>
-            <span className="shrink-0 text-[#6f31f9]">총 6곳</span>
-          </p>
-          <Link href="/login" className="mt-3 ml-auto flex w-fit rounded-lg bg-[#6f31f9] px-3 py-2 text-sm font-bold text-white">
-            이 코스 저장하기
-          </Link>
-        </div>
-      </article>
+      {featured ? (
+        <article className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]">
+          <div className="relative h-40 bg-[#d9e2ea]">
+            {featured.cover ? <Photo src={featured.cover} alt={featured.title} /> : <CourseRouteMap days={routeFor(featured.stops)} markerScale={8} padding={THUMB_PADDING} />}
+          </div>
+          <div className="px-4 py-3">
+            <p className="flex items-center gap-2 text-xs font-bold">
+              <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">
+                <Photo seed={featured.author} alt="" />
+              </span>
+              {featured.author}
+            </p>
+            <Link href={`/courses/${featured.id}`} className="mt-1 block text-lg font-bold">
+              {featured.title}
+            </Link>
+            <p className="mt-1 flex items-center gap-0.5 text-sm font-bold">
+              <MapPin />
+              <span className="truncate">{courseSummary(catalog, featured).region} ·</span>
+              <span className="shrink-0 text-[#6f31f9]">총 {courseSummary(catalog, featured).count}곳</span>
+            </p>
+            <Link href="/login" className="mt-3 ml-auto flex w-fit rounded-lg bg-[#6f31f9] px-3 py-2 text-sm font-bold text-white">
+              이 코스 저장하기
+            </Link>
+          </div>
+        </article>
+      ) : null}
 
       <h2 className="mt-6 px-4 text-xl font-bold">이런 코스는 어때요?</h2>
       <div className="mt-3 flex flex-col gap-4 px-4">
-        {SUGGESTED_COURSES.map((course) => (
-          <CourseRow key={course.seed} href="/courses/jeonju-2521" author="dokbokki" {...course} />
+        {suggested.map((course) => (
+          <CourseRow
+            key={course.id}
+            href={`/courses/${course.id}`}
+            title={course.title}
+            subtitle={course.subtitle}
+            author={course.author || '콘팟'}
+            meta={courseUpdatedLabel(course.updatedAt)}
+            cover={course.cover}
+            route={routeFor(course.stops)}
+          />
         ))}
-        <Link href="/courses/mine/new/edit" className="flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+        {catalog && !featured && suggested.length === 0 ? <p className="text-sm font-bold text-[#8b9399]">아직 공개된 코스가 없어요.</p> : null}
+        <CreateCourseLink className="flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
           나만의 코스 만들기
-        </Link>
+        </CreateCourseLink>
       </div>
 
       <h2 className="mt-6 px-4 text-xl font-bold">콘팟 매거진 둘러보기</h2>
       <PlaceStrip>
-        {MAGAZINE_PHOTOS.map((seed) => (
-          <div key={seed} className="h-[280px] w-[248px] shrink-0 overflow-hidden rounded-[20px] bg-[#d9e2ea]">
-            <Photo seed={seed} alt="" />
-          </div>
-        ))}
+        {magazineCards.length
+          ? magazineCards.map((card, index) => (
+              <a key={`${card.url}-${index}`} href={card.url} target="_blank" rel="noopener noreferrer" className="w-[248px] shrink-0 self-start overflow-hidden rounded-[20px] bg-[#d9e2ea]">
+                <img src={card.image} alt="" className="block h-auto w-full" />
+              </a>
+            ))
+          : MAGAZINE_PHOTOS.map((seed) => (
+              <div key={seed} className="w-[248px] shrink-0 self-start overflow-hidden rounded-[20px] bg-[#d9e2ea]">
+                <img src={`https://picsum.photos/seed/${encodeURIComponent(seed)}/800/600`} alt="" className="block h-auto w-full" />
+              </div>
+            ))}
       </PlaceStrip>
       <a
-        href={INSTAGRAM_MAGAZINE_URL}
+        href={magazineProfileUrl}
         target="_blank"
         rel="noopener noreferrer"
         className="mx-4 mt-4 flex h-12 items-center justify-center gap-1 rounded-2xl border border-[#e6e8ea] text-base font-bold"

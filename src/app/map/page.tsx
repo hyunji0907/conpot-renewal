@@ -3,17 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GoogleMapView } from '@/components/google-map';
+import { GoogleMapView, routeForStops } from '@/components/google-map';
 import { CourseRow, MapPin, Photo } from '@/components/photo';
-import { regionOf } from '@/lib/catalog-view';
+import { courseUpdatedLabel, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
-
-const COURSES = [
-  { title: '수원 행궁동 그해우리는', subtitle: '촬영지 성지순례 코스', seed: 'suwon-course', meta: '오늘' },
-  { title: '커피프린스 1호점 따라', subtitle: '종로에서 5시간 놀기', seed: 'coffee-prince', meta: '10월 26일' },
-  { title: '전주 스물다섯 스물하나', subtitle: '촬영지 모아보기', seed: 'jeonju-2521', meta: '10월 26일' },
-  { title: '강릉 도깨비 바닷길', subtitle: '촬영지 성지순례 코스', seed: 'gangneung-goblin', meta: '11월 2일' },
-];
 
 export default function MapPage() {
   const router = useRouter();
@@ -253,8 +246,18 @@ export default function MapPage() {
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              {COURSES.map((course) => (
-                <CourseRow key={course.seed} href="/courses/jeonju-2521" author="dokbokki" {...course} />
+              {!catalog ? null : publicCourses(catalog).length === 0 ? <p className="text-sm font-bold text-[#8b9399]">공개된 코스가 없어요.</p> : null}
+              {publicCourses(catalog).map((course) => (
+                <CourseRow
+                  key={course.id}
+                  href={`/courses/${course.id}`}
+                  title={course.title}
+                  subtitle={course.subtitle}
+                  author={course.author || '콘팟'}
+                  meta={courseUpdatedLabel(course.updatedAt)}
+                  cover={course.cover}
+                  route={routeForStops(course.stops, (placeId) => placeOf(catalog, placeId))}
+                />
               ))}
             </div>
           )}

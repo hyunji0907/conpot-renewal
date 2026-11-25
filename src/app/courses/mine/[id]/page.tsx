@@ -3,6 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
+import { CoursePhotoReel, courseGallery } from '@/components/course-cover';
+import { CourseLinkChip } from '@/components/course-link';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
 import { deleteCourse, dropMissingStops, getCourse, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import { placeOf, regionOf } from '@/lib/catalog-view';
@@ -61,6 +64,18 @@ export default function MyCoursePage({ params }: PageProps) {
   const progress = keptStops.length ? Math.round((visitedCount / keptStops.length) * 100) : 0;
   const coverPlace = placeOf(catalog, keptStops[0]?.placeId ?? '');
   const region = coverPlace ? regionOf(catalog, coverPlace.regionId)?.label ?? '장소 없음' : '장소 없음';
+  const photos = courseGallery(keptStops, course.entries, course.cover ?? '');
+  const routeDays: RouteDay[] = days.flatMap((item) => {
+    const routeStops = keptStops
+      .filter((stop) => stop.day === item)
+      .sort((a, b) => a.order - b.order)
+      .flatMap((stop) => {
+        const place = placeOf(catalog, stop.placeId);
+        if (!place || place.lat == null || place.lng == null) return [];
+        return [{ id: place.id, name: place.name, lat: place.lat, lng: place.lng, order: stop.order }];
+      });
+    return routeStops.length ? [{ day: item, color: dayRouteColor(item), stops: routeStops }] : [];
+  });
 
   return (
     <div className="pb-28">
@@ -75,10 +90,7 @@ export default function MyCoursePage({ params }: PageProps) {
             <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <Photo seed={coverPlace?.id || 'my-course-cover'} src={coverPlace?.photos[0]?.url} alt={course.title || '내 코스'} />
-        <span className="absolute bottom-3 right-3 rounded-lg bg-black/60 px-2 py-1 text-xs font-bold text-white">
-          {visitedCount}/{Math.max(keptStops.length, 1)}
-        </span>
+        <CoursePhotoReel photos={photos} label={course.title || '내 코스'} />
       </div>
       <div className="px-4 pt-4">
         <div className="flex items-center gap-2">
@@ -100,20 +112,19 @@ export default function MyCoursePage({ params }: PageProps) {
         </div>
         {course.intro ? <p className="mt-3 rounded-xl border border-[#e8eef2] px-3 py-2 text-center text-sm">{course.intro}</p> : null}
         {course.links.map((link) => (
-          <p key={link} className="mt-3 truncate rounded-xl bg-[#f5f1ff] px-3 py-2 text-base font-bold text-[#6f31f9]">
-            {link}
-          </p>
+          <CourseLinkChip key={link} link={link} />
         ))}
       </div>
       <div className="scrollbar-none mt-4 flex gap-4 overflow-x-auto border-b border-[#e8eef2] px-4 text-base font-bold">
         {days.map((item) => (
-          <button key={item} type="button" onClick={() => setDay(item)} className={day === item ? 'shrink-0 whitespace-nowrap border-b-2 border-[#17191a] pb-3' : 'shrink-0 whitespace-nowrap pb-3 text-[#a4adb2]'}>
+          <button key={item} type="button" onClick={() => setDay(item)} className={day === item ? 'flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-[#17191a] pb-3' : 'flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-3 text-[#a4adb2]'}>
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: dayRouteColor(item) }} />
             {item}일차
           </button>
         ))}
       </div>
-      <div className="mx-4 mt-4 h-[180px] overflow-hidden rounded-lg bg-[#d9e2ea]">
-        <Photo seed="my-course-map" alt="코스 지도" />
+      <div className="relative mx-4 mt-4 h-[180px] overflow-hidden rounded-lg bg-[#d9e2ea]">
+        {routeDays.length ? <CourseRouteMap days={routeDays} /> : null}
       </div>
       <div className="mt-4 flex justify-between px-4 text-sm font-bold text-[#464a4d]">
         <p>{day}일차 <span className="text-[#006fff]">{stops.length}곳</span></p>

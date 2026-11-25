@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Photo } from '@/components/photo';
+import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
 import { emptyEntry, dropMissingStops, getCourse, placeRating, removeStop, reorderDay, setPlaceRating, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
 import { placeOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
@@ -144,6 +144,24 @@ export default function CourseDaysPage({ params }: PageProps) {
     dropMissingStops(id, catalog.places.map((place) => place.id));
   }, [catalog, id]);
 
+  const routeDays: RouteDay[] = Array.from({ length: course?.dayCount || 1 }, (_, index) => index + 1).flatMap((item) => {
+    const stops = (course?.stops ?? [])
+      .filter((stop) => stop.day === item)
+      .sort((a, b) => a.order - b.order)
+      .flatMap((stop) => {
+        const place = placeOf(catalog, stop.placeId);
+        if (!place || place.lat == null || place.lng == null) return [];
+        return [{ id: place.id, name: place.name, lat: place.lat, lng: place.lng, order: stop.order }];
+      });
+    return stops.length ? [{ day: item, color: dayRouteColor(item), stops }] : [];
+  });
+  const mapPadding = {
+    top: 24,
+    right: 28,
+    bottom: Math.round(sheetHeight ?? 520),
+    left: 28,
+  };
+
   const places = (course?.stops ?? [])
     .filter((stop) => stop.day === day)
     .sort((a, b) => a.order - b.order)
@@ -253,7 +271,7 @@ export default function CourseDaysPage({ params }: PageProps) {
         </button>
       </div>
       <div ref={containerRef} className="relative min-h-0 flex-1 bg-[#d9e2ea]">
-      <Photo seed="course-day-map" alt="" className="absolute inset-0" />
+      {routeDays.length ? <CourseRouteMap days={routeDays} interactive padding={mapPadding} /> : null}
       <section
         ref={sheetRef}
         className={`absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-[20px] bg-white ${motion ? 'transition-[height] duration-300 ease-out' : ''}`}
@@ -287,8 +305,9 @@ export default function CourseDaysPage({ params }: PageProps) {
                   setDay(item);
                   setOpenPlace(null);
                 }}
-                className={day === item ? 'shrink-0 whitespace-nowrap border-b-2 border-[#17191a] pb-1 text-xl text-[#17191a]' : 'shrink-0 whitespace-nowrap pb-1 text-xl text-[#a4adb2]'}
+                className={day === item ? 'flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-[#17191a] pb-1 text-xl text-[#17191a]' : 'flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-xl text-[#a4adb2]'}
               >
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: dayRouteColor(item) }} />
                 {item}일차
               </button>
             ))}

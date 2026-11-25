@@ -13,6 +13,7 @@ export type MyCourse = {
   intro: string;
   dayCount: number;
   links: string[];
+  cover?: string;
   stops: CourseStop[];
   entries: Record<string, PlaceEntry>;
   updatedAt: string;
@@ -47,6 +48,7 @@ function emptyCourse(id: string): MyCourse {
     intro: '',
     dayCount: 1,
     links: [],
+    cover: '',
     stops: [],
     entries: {},
     updatedAt: new Date().toISOString(),
@@ -89,7 +91,7 @@ export function deleteCourse(id: string) {
   );
 }
 
-export function saveCourseMeta(id: string, meta: { title: string; intro: string; dayCount: number; links: string[] }) {
+export function saveCourseMeta(id: string, meta: { title: string; intro: string; dayCount: number; links: string[]; cover: string }) {
   const current = getCourse(id) ?? emptyCourse(id);
   const stops = current.stops.filter((stop) => stop.day <= meta.dayCount);
   const placeIds = new Set(stops.map((stop) => stop.placeId));
