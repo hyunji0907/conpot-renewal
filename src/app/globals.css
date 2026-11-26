@@ -3,12 +3,19 @@
 :root {
   --background: #ffffff;
   --foreground: #17191a;
+  --keyboard-cover: 0px;
 }
 
 body {
-  background: #f3f4f6;
+  background: #ffffff;
   color: var(--foreground);
   font-family: Pretendard, "Apple SD Gothic Neo", sans-serif;
+}
+
+@media (min-width: 768px) {
+  body {
+    background: #f3f4f6;
+  }
 }
 
 @keyframes hero-slide-out-right {

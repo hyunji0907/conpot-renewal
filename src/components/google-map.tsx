@@ -15,6 +15,7 @@ type GoogleMapInstance = {
   getZoom: () => number | undefined;
   panTo: (position: LatLng) => void;
   setCenter: (position: LatLng) => void;
+  setOptions: (options: { minZoom: number }) => void;
   setZoom: (zoom: number) => void;
 };
 
@@ -53,6 +54,7 @@ type GoogleNamespace = {
     Map: new (element: HTMLElement, options: {
       center: LatLng;
       zoom: number;
+      minZoom?: number;
       disableDefaultUI: boolean;
       clickableIcons: boolean;
       gestureHandling: string;
@@ -141,6 +143,27 @@ function loadMaps(key: string) {
   return mapsPromise;
 }
 
+const WORLD_TILE = 256;
+
+function zoomThatFills(element: HTMLElement) {
+  const span = Math.max(element.clientWidth, element.clientHeight);
+  if (span <= WORLD_TILE) return 0;
+  return Math.log2(span / WORLD_TILE) + 0.05;
+}
+
+function keepMapFilled(map: GoogleMapInstance, element: HTMLElement) {
+  const apply = () => {
+    const zoom = zoomThatFills(element);
+    map.setOptions({ minZoom: zoom });
+    const current = map.getZoom();
+    if (current != null && current < zoom) map.setZoom(zoom);
+  };
+  apply();
+  const observer = new ResizeObserver(apply);
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
 function pinIcon(selected: boolean, name = ''): PinIcon {
   const maps = window.google?.maps;
   const scale = 1.35;
@@ -190,19 +213,24 @@ export function GoogleMapView({
       if (!cancelled) setError(MAP_LIMIT_ERROR);
     });
     const previousAuthFailure = window.gm_authFailure;
+    let releaseFill = () => {};
     window.gm_authFailure = () => {
       if (!cancelled) setError(mapsAreBlocked() ? MAP_LIMIT_ERROR : '구글 지도 키 제한 때문에 지도를 열지 못했습니다. 리퍼러에 localhost:3000 이 있는지 확인해 주세요.');
     };
     loadMaps(apiKey)
       .then(() => {
         if (cancelled || mapRef.current || !containerRef.current || !window.google) return;
-        mapRef.current = new window.google.maps.Map(containerRef.current, {
+        const element = containerRef.current;
+        const map = new window.google.maps.Map(element, {
           center: KOREA,
           zoom: 7,
+          minZoom: zoomThatFills(element),
           disableDefaultUI: true,
           clickableIcons: false,
           gestureHandling: embedded ? 'none' : 'greedy',
         });
+        mapRef.current = map;
+        releaseFill = keepMapFilled(map, element);
         setReady(true);
       })
       .catch((reason: unknown) => {
@@ -210,6 +238,7 @@ export function GoogleMapView({
       });
     return () => {
       cancelled = true;
+      releaseFill();
       stopWatch();
       window.gm_authFailure = previousAuthFailure;
     };
@@ -360,19 +389,24 @@ export function CourseRouteMap({
       if (!cancelled) setError(MAP_LIMIT_ERROR);
     });
     const previousAuthFailure = window.gm_authFailure;
+    let releaseFill = () => {};
     window.gm_authFailure = () => {
       if (!cancelled) setError(mapsAreBlocked() ? MAP_LIMIT_ERROR : '구글 지도 키 제한 때문에 지도를 열지 못했습니다. 리퍼러에 localhost:3000 이 있는지 확인해 주세요.');
     };
     loadMaps(apiKey)
       .then(() => {
         if (cancelled || mapRef.current || !containerRef.current || !window.google) return;
-        mapRef.current = new window.google.maps.Map(containerRef.current, {
+        const element = containerRef.current;
+        const map = new window.google.maps.Map(element, {
           center: KOREA,
           zoom: 7,
+          minZoom: zoomThatFills(element),
           disableDefaultUI: true,
           clickableIcons: false,
           gestureHandling: interactive ? 'greedy' : 'none',
         });
+        mapRef.current = map;
+        releaseFill = keepMapFilled(map, element);
         setReady(true);
       })
       .catch((reason: unknown) => {
@@ -380,6 +414,7 @@ export function CourseRouteMap({
       });
     return () => {
       cancelled = true;
+      releaseFill();
       stopWatch();
       window.gm_authFailure = previousAuthFailure;
     };

@@ -238,7 +238,7 @@ export default function CourseDaysPage({ params }: PageProps) {
   };
 
   return (
-    <div className="relative -mb-16 flex h-[calc(100dvh-56px)] flex-col overflow-hidden bg-white">
+    <div className="relative -mb-16 flex h-[calc(100dvh-56px+var(--keyboard-cover))] flex-col overflow-hidden bg-white">
       <div className="relative flex h-12 shrink-0 items-center bg-white px-4">
         <button type="button" onClick={() => router.push(`/courses/mine/${id}/edit`)} className="relative z-10 text-lg font-bold text-[#17191a]" aria-label="뒤로">
           ←

@@ -361,7 +361,7 @@ export default function PlacePage({ params }: PageProps) {
         </div>
       </section>
       {visitOpen ? (
-        <div className="fixed bottom-0 left-1/2 z-30 flex h-dvh w-full max-w-[360px] -translate-x-1/2 flex-col justify-end">
+        <div className="fixed inset-x-0 bottom-[calc(var(--keyboard-cover)*-1)] z-30 flex h-[calc(100dvh+var(--keyboard-cover))] w-full flex-col justify-end md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
           <button type="button" className="absolute inset-0 bg-black/45" aria-label="배경 닫기" onClick={() => setVisitOpen(false)} />
           <div className="animate-sheet-up relative rounded-t-[28px] bg-white px-5 pb-8 pt-6 text-center">
             <button type="button" className="absolute right-4 top-4 text-2xl leading-none text-[#8b9399]" aria-label="닫기" onClick={() => setVisitOpen(false)}>

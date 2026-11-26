@@ -15,7 +15,7 @@ export function BottomNav() {
   if (pathname === '/login') return null;
 
   return (
-    <nav className="fixed bottom-0 left-1/2 z-20 flex h-14 w-full max-w-[360px] -translate-x-1/2 border-t border-[#e8eef2] bg-white">
+    <nav className="fixed inset-x-0 bottom-[calc(var(--keyboard-cover)*-1)] z-20 flex h-14 w-full border-t border-[#e8eef2] bg-white md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
       {ITEMS.map((item) => {
         const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
         return (

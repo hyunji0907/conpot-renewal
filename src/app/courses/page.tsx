@@ -110,7 +110,7 @@ function CoursesBody() {
       {mine && !viewer.ready ? <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">코스를 불러오는 중...</p> : null}
 
       {mine && viewer.ready && !viewer.signedIn ? (
-        <section className="fixed top-0 bottom-14 left-1/2 z-10 flex w-full max-w-[360px] -translate-x-1/2 flex-col items-center justify-center px-4 text-center">
+        <section className="fixed inset-x-0 top-0 bottom-[calc(3.5rem-var(--keyboard-cover))] z-10 flex w-full flex-col items-center justify-center px-4 text-center md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
           <p className="text-lg font-bold">로그인하면 내 코스를 볼 수 있어요.</p>
           <p className="mt-2 text-sm font-bold text-[#464a4d]">저장한 코스와 직접 만든 코스는 로그인한 뒤에 열려요.</p>
           <Link href="/login?callbackUrl=%2Fcourses%3Ftab%3Dmine" className="mt-4 flex h-10 w-full items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">

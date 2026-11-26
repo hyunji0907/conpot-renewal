@@ -218,7 +218,7 @@ export default function CourseEditPage({ params }: PageProps) {
       <p className="mt-4 text-xs font-bold text-[#464a4d]">참고 링크 (선택)</p>
       <ReferenceLinks links={links} onChange={setLinks} />
 
-      <div className="fixed bottom-16 left-1/2 w-full max-w-[360px] -translate-x-1/2 px-4">
+      <div className="fixed inset-x-0 bottom-[calc(4rem-var(--keyboard-cover))] w-full px-4 md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
         <button
           type="button"
           onClick={() => router.push(`/courses/mine/${persist()}/edit/days`)}

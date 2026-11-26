@@ -102,7 +102,7 @@ export default function CourseDetailPage({ params }: PageProps) {
       </div>
 
       <CourseItinerary catalog={catalog} dayCount={course.dayCount} stops={course.stops} entries={course.entries} visits={visits} />
-      <div className="fixed bottom-14 left-1/2 z-20 w-full max-w-[360px] -translate-x-1/2 bg-white px-4 py-3">
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem-var(--keyboard-cover))] z-20 w-full bg-white px-4 py-3 md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
         <SaveCourseButton course={course} className="flex h-12 w-full items-center justify-center rounded-xl text-base font-bold" />
       </div>
     </div>

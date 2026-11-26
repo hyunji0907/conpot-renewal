@@ -100,7 +100,7 @@ export default function MapPage() {
   };
 
   return (
-    <div ref={containerRef} className="relative -mb-16 h-[calc(100dvh-56px)] overflow-hidden bg-[#d9e2ea]">
+    <div ref={containerRef} className="relative -mb-16 h-[calc(100dvh-56px+var(--keyboard-cover))] overflow-hidden bg-[#d9e2ea]">
       <GoogleMapView
         places={places.flatMap((place) =>
           place.lat != null && place.lng != null ? [{ id: place.id, name: place.name, lat: place.lat, lng: place.lng }] : [],

@@ -169,7 +169,7 @@ export default function MyCoursePage({ params }: PageProps) {
         )}
       </div>
       {saved ? null : (
-        <div className="fixed bottom-16 left-1/2 w-full max-w-[360px] -translate-x-1/2 px-4">
+        <div className="fixed inset-x-0 bottom-[calc(4rem-var(--keyboard-cover))] w-full px-4 md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
           <Link href={`/courses/mine/${id}/edit`} className="flex h-12 items-center justify-center rounded-xl border border-[#e8eef2] bg-white text-base font-bold">
             코스 수정하기
           </Link>
