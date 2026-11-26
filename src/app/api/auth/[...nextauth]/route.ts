@@ -1,7 +1,8 @@
+import type { NextRequest } from 'next/server';
 import { handlers } from '@/auth';
 import { missingAuthEnv } from '@/lib/auth-env';
 
-async function withAuthConfig(handler: (request: Request) => Promise<Response>, request: Request) {
+async function withAuthConfig(handler: (request: NextRequest) => Promise<Response>, request: NextRequest) {
   const response = await handler(request);
   if (response.status !== 500) return response;
   const body = (await response.json().catch(() => ({}))) as { message?: string };
@@ -15,10 +16,10 @@ async function withAuthConfig(handler: (request: Request) => Promise<Response>, 
   );
 }
 
-export function GET(request: Request) {
+export function GET(request: NextRequest) {
   return withAuthConfig(handlers.GET, request);
 }
 
-export function POST(request: Request) {
+export function POST(request: NextRequest) {
   return withAuthConfig(handlers.POST, request);
 }
