@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PlayIcon } from '@/components/photo';
+import { ReorderHandle, reorderList, useReorderDrag } from '@/components/reorder-handle';
 import { TRANSIT_KINDS, emptyPlace, type Catalog, type Place, type PlaceTransit } from '@/lib/catalog';
+import { clearVisit, markVisit, subscribeCourses, visitFor } from '@/lib/course-store';
 
 const field = 'mt-1 h-10 w-full rounded-xl border border-[#e8eef2] px-3 text-sm font-bold outline-none';
 const DRAFT_KEY = 'conpot.admin-google-place';
@@ -21,8 +23,12 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const [visitDate, setVisitDate] = useState<string | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const videoTimers = useRef<number[]>([]);
+  const photoDrag = useReorderDrag((from, to) => {
+    setPlace((current) => (current ? { ...current, photos: reorderList(current.photos, from, to) } : current));
+  });
 
   useEffect(() => {
     if (!creating) return;
@@ -48,6 +54,16 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : '데이터를 불러오지 못했습니다.'));
   }, [creating, placeId]);
+
+  useEffect(() => {
+    if (!place?.id) {
+      setVisitDate(null);
+      return;
+    }
+    const load = () => setVisitDate(visitFor(place.id)?.date ?? null);
+    load();
+    return subscribeCourses(load);
+  }, [place?.id]);
 
   useEffect(() => {
     if (!ready || !place) return;
@@ -236,25 +252,29 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
 
       <section className="mt-4 rounded-2xl bg-white p-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">공식 사진</h2>
+          <div>
+            <h2 className="text-base font-bold">공식 사진</h2>
+            <p className="mt-1 text-xs font-bold text-[#8b9399]">위 사진은 왼쪽, 아래 사진은 오른쪽에 보입니다.</p>
+          </div>
           <div className="flex gap-3">
-            <button type="button" onClick={() => photoRef.current?.click()} className="text-sm font-bold text-[#6f31f9]">
+            <button type="button" disabled={place.photos.length >= 2} onClick={() => photoRef.current?.click()} className="text-sm font-bold text-[#6f31f9] disabled:text-[#c5c9cc]">
               파일 업로드
             </button>
-            <button type="button" onClick={() => patch({ photos: [...place.photos, { url: '' }] })} className="text-sm font-bold text-[#6f31f9]">
+            <button type="button" disabled={place.photos.length >= 2} onClick={() => patch({ photos: [...place.photos, { url: '' }] })} className="text-sm font-bold text-[#6f31f9] disabled:text-[#c5c9cc]">
               링크 추가
             </button>
           </div>
         </div>
         <div className="mt-3 flex flex-col gap-3">
           {place.photos.map((photo, index) => (
-            <div key={index} className="flex items-center gap-3">
+            <div key={index} {...photoDrag.rowProps(index)} className={`flex items-center gap-3 rounded-xl ${photoDrag.over === index ? 'bg-[#f4f0ff]' : ''}`}>
               {photo.url ? <img src={photo.url} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#e8eef2]" />}
               {photo.url.startsWith('data:') ? (
                 <p className="min-w-0 flex-1 truncate text-sm font-bold text-[#757b80]">업로드한 사진</p>
               ) : (
                 <input className={field + ' mt-0'} value={photo.url} onChange={(event) => patch({ photos: replace(place.photos, index, { url: event.target.value }) })} placeholder="이미지 주소" />
               )}
+              <ReorderHandle {...photoDrag.handleProps(index)} />
               <button type="button" className="text-sm font-bold text-[#8b9399]" onClick={() => patch({ photos: place.photos.filter((_, item) => item !== index) })}>
                 삭제
               </button>
@@ -268,11 +288,16 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
           multiple
           className="hidden"
           onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
+            const picked = [...(event.target.files ?? [])];
             event.target.value = '';
-            if (!files.length) return;
+            const files = picked.slice(0, Math.max(0, 2 - place.photos.length));
+            if (!files.length) {
+              if (picked.length) setError('사진은 2장까지 올릴 수 있습니다.');
+              return;
+            }
+            if (files.length < picked.length) setError('사진은 2장까지 올릴 수 있습니다.');
             Promise.all(files.map((file) => readPhoto(file)))
-              .then((urls) => setPlace((current) => (current ? { ...current, photos: [...current.photos, ...urls.map((url) => ({ url }))] } : current)))
+              .then((urls) => setPlace((current) => (current ? { ...current, photos: [...current.photos, ...urls.map((url) => ({ url }))].slice(0, 2) } : current)))
               .catch(() => setError('사진을 읽지 못했습니다.'));
           }}
         />
@@ -328,6 +353,32 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
           </div>
         ))}
       </Section>
+
+      {place.id ? (
+        <section className="mt-4 rounded-2xl bg-white p-5">
+          <h2 className="text-base font-bold">방문 인증</h2>
+          <p className="mt-1 text-xs font-bold leading-5 text-[#8b9399]">이 브라우저의 방문 기록만 바꿉니다. 거리 확인 없이 인증하거나 해제할 수 있어요.</p>
+          <p className="mt-3 text-sm font-bold">{visitDate ? `${visitDate}에 인증됨` : '아직 인증되지 않았어요.'}</p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              disabled={Boolean(visitDate)}
+              onClick={() => markVisit(place.id)}
+              className="flex h-10 items-center rounded-xl bg-[#6f31f9] px-4 text-sm font-bold text-white disabled:opacity-40"
+            >
+              인증하기
+            </button>
+            <button
+              type="button"
+              disabled={!visitDate}
+              onClick={() => clearVisit(place.id)}
+              className="flex h-10 items-center rounded-xl border border-[#e8eef2] px-4 text-sm font-bold disabled:opacity-40"
+            >
+              인증 해제
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {error ? <p className="mt-4 text-sm font-bold text-[#d92d20]">{error}</p> : null}
       <div className="mt-4 flex items-center justify-between">

@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleMapView, routeForStops } from '@/components/google-map';
 import { CourseRow, MapPin, Photo } from '@/components/photo';
-import { courseUpdatedLabel, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
+import { courseAuthor, courseUpdatedLabel, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
+import { useViewer } from '@/lib/use-viewer';
 
 export default function MapPage() {
   const router = useRouter();
+  const viewer = useViewer();
   const containerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ id: number; startY: number; startHeight: number } | null>(null);
@@ -247,18 +249,22 @@ export default function MapPage() {
           ) : (
             <div className="flex flex-col gap-3">
               {!catalog ? null : publicCourses(catalog).length === 0 ? <p className="text-sm font-bold text-[#8b9399]">공개된 코스가 없어요.</p> : null}
-              {publicCourses(catalog).map((course) => (
-                <CourseRow
-                  key={course.id}
-                  href={`/courses/${course.id}`}
-                  title={course.title}
-                  subtitle={course.subtitle}
-                  author={course.author || '콘팟'}
-                  meta={courseUpdatedLabel(course.updatedAt)}
-                  cover={course.cover}
-                  route={routeForStops(course.stops, (placeId) => placeOf(catalog, placeId))}
-                />
-              ))}
+              {publicCourses(catalog).map((course) => {
+                const author = courseAuthor(catalog, course.author, viewer);
+                return (
+                  <CourseRow
+                    key={course.id}
+                    href={`/courses/${course.id}`}
+                    title={course.title}
+                    subtitle={course.subtitle}
+                    author={author.name}
+                    authorImage={author.image}
+                    meta={courseUpdatedLabel(course.updatedAt)}
+                    cover={course.cover}
+                    route={routeForStops(course.stops, (placeId) => placeOf(catalog, placeId))}
+                  />
+                );
+              })}
             </div>
           )}
         </div>

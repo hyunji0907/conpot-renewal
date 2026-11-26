@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { defaultCatalog, emptyPlace, emptyStopNote, type Catalog, type Content, type HomeContent, type OperatorCourse, type OperatorCourseStop, type OperatorStopNote, type Place, type Region } from '@/lib/catalog';
+import { defaultCatalog, emptyPlace, emptyStopNote, type Catalog, type Content, type HomeContent, type OperatorCourse, type OperatorCourseStop, type OperatorProfile, type OperatorStopNote, type Place, type Region } from '@/lib/catalog';
 
 const filePath = path.join(process.cwd(), 'data', 'catalog.json');
 
@@ -14,7 +14,7 @@ export function readCatalog(): Catalog {
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
     const parsed: unknown = JSON.parse(raw);
-    if (isCatalog(parsed)) return withHome(withCourses(parsed));
+    if (isCatalog(parsed)) return withProfile(withHome(withCourses(parsed)));
   } catch (error) {
     if (fs.existsSync(filePath)) throw error;
   }
@@ -105,7 +105,10 @@ export function savePlace(place: Place) {
       featuredContentId: place.featuredContentId && contentIds.includes(place.featuredContentId) ? place.featuredContentId : contentIds[0] ?? null,
       hashtags: place.hashtags.map((tag) => tag.replace(/^#/, '').trim()).filter(Boolean),
       nearbyName: place.nearbyName.trim(),
-      photos: place.photos.map((item) => ({ url: item.url.trim() })).filter((item) => item.url),
+      photos: place.photos
+        .map((item) => ({ url: item.url.trim() }))
+        .filter((item) => item.url)
+        .slice(0, 2),
       videos: place.videos
         .map((item) => ({ label: item.label.trim(), url: item.url.trim(), thumbnail: item.thumbnail.trim() }))
         .filter((item) => item.label || item.url),
@@ -152,7 +155,7 @@ export function saveOperatorCourse(course: OperatorCourse) {
       title: course.title.trim(),
       subtitle: course.subtitle.trim(),
       intro: course.intro.trim(),
-      author: '콘팟',
+      author: catalog.profile?.nickname?.trim() || '콘팟',
       contentId,
       published: Boolean(course.published),
       featured: Boolean(course.published && course.featured),
@@ -200,6 +203,28 @@ export function saveHome(home: HomeContent) {
     catalog.home = { heroPhotos, magazineProfileUrl, magazineCards };
     return { value: catalog.home };
   });
+}
+
+export function saveOperatorProfile(profile: OperatorProfile) {
+  const nickname = profile.nickname.trim().slice(0, 20);
+  const photo = profile.photo;
+  const current = readCatalog();
+  const sameName = (current.profile?.nickname ?? '') === nickname;
+  const samePhoto = (current.profile?.photo ?? '') === photo;
+  const authorsMatch = current.courses.every((course) => course.author === (nickname || '콘팟'));
+  if (sameName && samePhoto && authorsMatch) return { value: current.profile ?? { nickname, photo } };
+  return update((catalog) => {
+    catalog.profile = { nickname, photo };
+    const author = nickname || '콘팟';
+    catalog.courses = catalog.courses.map((course) => ({ ...course, author }));
+    return { value: catalog.profile };
+  });
+}
+
+function withProfile(catalog: Catalog): Catalog {
+  const nickname = typeof catalog.profile?.nickname === 'string' ? catalog.profile.nickname.trim().slice(0, 20) : '';
+  const photo = typeof catalog.profile?.photo === 'string' ? catalog.profile.photo : '';
+  return { ...catalog, profile: { nickname, photo } };
 }
 
 function withHome(catalog: Catalog): Catalog {

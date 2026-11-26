@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ReorderHandle, useReorderDrag } from '@/components/reorder-handle';
 import type { Catalog } from '@/lib/catalog';
 import { contentOf, courseSummary } from '@/lib/catalog-view';
 
@@ -20,19 +21,29 @@ export default function AdminCoursesPage() {
 
   useEffect(load, []);
 
-  const move = async (id: string, direction: -1 | 1) => {
+  const courses = catalog?.courses ?? [];
+  const reorder = async (from: number, to: number) => {
+    const course = courses[from];
+    if (!course || from === to) return;
     setError('');
-    const response = await fetch('/api/admin/courses', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id, direction }),
-    });
-    if (!response.ok) {
-      setError('순서를 바꾸지 못했습니다.');
-      return;
+    const direction = to > from ? 1 : -1;
+    for (let step = 0; step < Math.abs(to - from); step += 1) {
+      const response = await fetch('/api/admin/courses', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: course.id, direction }),
+      });
+      if (!response.ok) {
+        setError('순서를 바꾸지 못했습니다.');
+        load();
+        return;
+      }
     }
     load();
   };
+  const drag = useReorderDrag((from, to) => {
+    void reorder(from, to);
+  });
 
   const remove = async (id: string, title: string) => {
     if (!window.confirm(`${title} 코스를 삭제할까요?`)) return;
@@ -43,8 +54,6 @@ export default function AdminCoursesPage() {
     }
     load();
   };
-
-  const courses = catalog?.courses ?? [];
 
   return (
     <div>
@@ -73,7 +82,7 @@ export default function AdminCoursesPage() {
               const summary = courseSummary(catalog, course);
               const content = contentOf(catalog, course.contentId);
               return (
-                <tr key={course.id} className="border-b border-[#e8eef2] last:border-0">
+                <tr key={course.id} {...drag.rowProps(index)} className={`border-b border-[#e8eef2] last:border-0 ${drag.over === index ? 'bg-[#f4f0ff]' : ''}`}>
                   <td className="px-4 py-3">
                     <Link href={`/admin/courses/${course.id}`} className="font-bold">
                       {course.title}
@@ -89,12 +98,7 @@ export default function AdminCoursesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2 font-bold">
-                      <button type="button" className="text-[#464a4d] disabled:text-[#d5dbe0]" disabled={index === 0} onClick={() => move(course.id, -1)}>
-                        위
-                      </button>
-                      <button type="button" className="text-[#464a4d] disabled:text-[#d5dbe0]" disabled={index === courses.length - 1} onClick={() => move(course.id, 1)}>
-                        아래
-                      </button>
+                      <ReorderHandle {...drag.handleProps(index)} />
                       <button type="button" className="text-[#d92d20]" onClick={() => remove(course.id, course.title)}>
                         삭제
                       </button>

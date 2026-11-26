@@ -1,15 +1,16 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Photo, PlacePhotoCard } from '@/components/photo';
 import { CreateCourseLink } from '@/components/create-course-link';
-import { loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
-import { loadProfile, saveProfile, type UserProfile } from '@/lib/profile-store';
+import { bindViewerAccount, loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
+import { displayName, loadProfile, OPERATOR_EMAIL, publishOperatorProfile, saveProfile, type UserProfile } from '@/lib/profile-store';
 import { contentOf, placeOf, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { logout } from '@/app/my/logout';
 
-type Account = { id: string; name: string; image: string };
+type Account = { id: string; name: string; image: string; email: string };
 
 function readPhoto(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -96,35 +97,55 @@ export default function MyPage() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
   const [account, setAccount] = useState<Account | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile>({ nickname: '', photo: '' });
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState('');
   const photoRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const load = () => {
-      setSavedIds(loadSavedPlaces());
-      setVisits(loadVisits());
-    };
-    load();
-    return subscribeCourses(load);
-  }, []);
+  const accountRef = useRef<Account | null>(null);
+  accountRef.current = account;
 
   useEffect(() => {
     let cancelled = false;
+    const applyLocal = () => {
+      setSavedIds(loadSavedPlaces());
+      setVisits(loadVisits());
+    };
     fetch('/api/auth/session')
-      .then((response) => response.json())
+      .then((response) => (response.ok ? response.json() : null))
       .then((session) => {
         if (cancelled) return;
         const user = session?.user as { name?: string | null; email?: string | null; image?: string | null } | undefined;
-        if (!user) return;
-        const next = { id: user.email || user.name || 'user', name: user.name || '콘팟', image: user.image || '' };
+        if (!user) {
+          setAccount(null);
+          setProfile({ nickname: '', photo: '' });
+          setSavedIds([]);
+          setVisits([]);
+          setSessionReady(true);
+          return;
+        }
+        const next = { id: user.email || user.name || 'user', name: user.name || '콘팟', image: user.image || '', email: user.email || '' };
+        bindViewerAccount(next.id);
+        const stored = loadProfile(next.id);
         setAccount(next);
-        setProfile(loadProfile(next.id));
+        setProfile(stored);
+        if (next.email === OPERATOR_EMAIL) void publishOperatorProfile({ nickname: stored.nickname, photo: stored.photo || next.image });
+        applyLocal();
+        setSessionReady(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (cancelled) return;
+        setAccount(null);
+        setSavedIds([]);
+        setVisits([]);
+        setSessionReady(true);
+      });
+    const unsubscribe = subscribeCourses(() => {
+      if (!cancelled && accountRef.current) applyLocal();
+    });
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 
@@ -138,7 +159,7 @@ export default function MyPage() {
     return place ? [{ place, date: visit.date }] : [];
   });
 
-  const nickname = profile.nickname || account?.name || '콘팟';
+  const nickname = displayName(account, profile.nickname);
   const photo = profile.photo || account?.image || '';
 
   const saveNickname = () => {
@@ -146,8 +167,28 @@ export default function MyPage() {
     const next = { ...profile, nickname: draftName.trim() };
     setProfile(next);
     saveProfile(account.id, next);
+    if (account.email === OPERATOR_EMAIL) void publishOperatorProfile(next);
     setEditingName(false);
   };
+
+  if (!sessionReady) return <div className="p-4 text-sm font-bold text-[#464a4d]">계정을 확인하는 중...</div>;
+
+  if (!account) {
+    return (
+      <div className="mx-auto flex w-full flex-col items-center px-4 pb-28 pt-16 text-center">
+        <img src="/conpot-logo.png" alt="콘팟" className="h-16 w-16 rounded-2xl object-cover" />
+        <p className="mt-4 text-lg font-bold">로그인하고 내 기록을 확인하세요</p>
+        <p className="mt-2 text-sm font-bold leading-5 text-[#464a4d]">
+          저장한 장소, 방문 인증, 내가 만든 코스는
+          <br />
+          로그인한 뒤에 보여요.
+        </p>
+        <Link href="/login?callbackUrl=%2Fmy" className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white">
+          로그인
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="pb-28 pt-4">
@@ -176,8 +217,7 @@ export default function MyPage() {
         ) : (
           <p className="mt-2 text-base font-bold">{nickname}</p>
         )}
-        {account ? (
-          <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -209,6 +249,7 @@ export default function MyPage() {
                     setProfile((current) => {
                       const next = { ...current, photo: nextPhoto };
                       saveProfile(account.id, next);
+                      if (account.email === OPERATOR_EMAIL) void publishOperatorProfile(next);
                       return next;
                     });
                   })
@@ -216,7 +257,6 @@ export default function MyPage() {
               }}
             />
           </div>
-        ) : null}
       </div>
       <SectionHeading>저장한 장소</SectionHeading>
       {saved.length > 0 ? (
@@ -262,14 +302,11 @@ export default function MyPage() {
           </PlaceStrip>
         </>
       ) : null}
-      <SectionHeading>완주한 코스</SectionHeading>
-      {account ? (
-        <form action={logout} className="px-4 pt-10">
-          <button type="submit" className="flex h-12 w-full items-center justify-center rounded-xl border border-[#e8eef2] text-base font-bold text-[#464a4d]">
-            로그아웃
-          </button>
-        </form>
-      ) : null}
+      <form action={logout} className="px-4 pt-10">
+        <button type="submit" className="flex h-12 w-full items-center justify-center rounded-xl border border-[#e8eef2] text-base font-bold text-[#464a4d]">
+          로그아웃
+        </button>
+      </form>
     </div>
   );
 }

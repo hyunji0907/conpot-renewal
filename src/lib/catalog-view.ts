@@ -1,5 +1,17 @@
 import { TRANSIT_KINDS, type Catalog, type Content, type OperatorCourse, type Place, type PlaceTransit } from '@/lib/catalog';
 
+export function courseAuthor(catalog: Catalog | null | undefined, author: string | undefined, viewer?: { name: string; image: string; photo?: string; operator: boolean }) {
+  const fallback = author?.trim() || '콘팟';
+  const nickname = catalog?.profile?.nickname?.trim() || '';
+  const photo = catalog?.profile?.photo || '';
+  const operatorCourse = fallback === '콘팟' || (nickname !== '' && fallback === nickname);
+  if (viewer?.operator && operatorCourse) {
+    return { name: viewer.name || nickname || fallback, image: viewer.photo || photo || viewer.image };
+  }
+  if (operatorCourse && (nickname || photo)) return { name: nickname || fallback, image: photo };
+  return { name: fallback, image: '' };
+}
+
 export function placeOf(catalog: Catalog | null, id: string) {
   if (!catalog || !id) return null;
   return catalog.places.find((place) => place.id === id) ?? catalog.courses.flatMap((course) => course.places ?? []).find((place) => place.id === id) ?? null;
@@ -50,9 +62,14 @@ export function courseOf(catalog: Catalog | null, id: string) {
   return catalog?.courses.find((course) => course.id === id) ?? null;
 }
 
-export function courseSummary(catalog: Catalog | null, course: OperatorCourse) {
+export function knownPlaceIds(catalog: Catalog | null) {
+  if (!catalog) return [];
+  return [...catalog.places.map((place) => place.id), ...catalog.courses.flatMap((course) => (course.places ?? []).map((place) => place.id))];
+}
+
+export function dominantRegion(catalog: Catalog | null, stops: { placeId: string }[]) {
   const counts = new Map<string, number>();
-  for (const stop of course.stops) {
+  for (const stop of stops) {
     const place = placeOf(catalog, stop.placeId);
     const label = place ? regionOf(catalog, place.regionId)?.label : '';
     if (!label) continue;
@@ -66,7 +83,11 @@ export function courseSummary(catalog: Catalog | null, course: OperatorCourse) {
       best = count;
     }
   }
-  return { region: region || '지역 없음', count: course.stops.length };
+  return region;
+}
+
+export function courseSummary(catalog: Catalog | null, course: OperatorCourse) {
+  return { region: dominantRegion(catalog, course.stops) || '지역 없음', count: course.stops.length };
 }
 
 export function courseUpdatedLabel(iso: string) {

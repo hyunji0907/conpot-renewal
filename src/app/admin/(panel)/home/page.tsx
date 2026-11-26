@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ReorderHandle, reorderList, useReorderDrag } from '@/components/reorder-handle';
 import type { HomeContent, HomeMagazineCard } from '@/lib/catalog';
 
 const emptyHome = (): HomeContent => ({ heroPhotos: [], magazineProfileUrl: '', magazineCards: [] });
@@ -13,6 +14,8 @@ export default function AdminHomePage() {
   const [saved, setSaved] = useState(false);
   const heroRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLInputElement>(null);
+  const heroDrag = useReorderDrag((from, to) => setHome((current) => ({ ...current, heroPhotos: reorderList(current.heroPhotos, from, to) })));
+  const cardDrag = useReorderDrag((from, to) => setHome((current) => ({ ...current, magazineCards: reorderList(current.magazineCards, from, to) })));
 
   useEffect(() => {
     fetch('/api/admin/catalog')
@@ -81,15 +84,10 @@ export default function AdminHomePage() {
         </div>
         <div className="mt-4 flex flex-col gap-3">
           {home.heroPhotos.map((photo, index) => (
-            <div key={`${index}-${photo.slice(0, 24)}`} className="flex items-center gap-3">
+            <div key={`${index}-${photo.slice(0, 24)}`} {...heroDrag.rowProps(index)} className={`flex items-center gap-3 rounded-xl ${heroDrag.over === index ? 'bg-[#f4f0ff]' : ''}`}>
               <img src={photo} alt="" className="h-16 w-28 rounded-lg object-cover" />
               <p className="min-w-0 flex-1 text-sm font-bold text-[#757b80]">{index + 1}번째</p>
-              <button type="button" disabled={index === 0} onClick={() => setHome({ ...home, heroPhotos: move(home.heroPhotos, index, -1) })} className="text-sm font-bold text-[#757b80] disabled:opacity-40">
-                위
-              </button>
-              <button type="button" disabled={index === home.heroPhotos.length - 1} onClick={() => setHome({ ...home, heroPhotos: move(home.heroPhotos, index, 1) })} className="text-sm font-bold text-[#757b80] disabled:opacity-40">
-                아래
-              </button>
+              <ReorderHandle {...heroDrag.handleProps(index)} />
               <button type="button" onClick={() => setHome({ ...home, heroPhotos: home.heroPhotos.filter((_, item) => item !== index) })} className="text-sm font-bold text-[#8b9399]">
                 삭제
               </button>
@@ -132,7 +130,7 @@ export default function AdminHomePage() {
         </label>
         <div className="mt-4 flex flex-col gap-3">
           {home.magazineCards.map((card, index) => (
-            <div key={`${index}-${card.image.slice(0, 24)}`} className="flex items-center gap-3">
+            <div key={`${index}-${card.image.slice(0, 24)}`} {...cardDrag.rowProps(index)} className={`flex items-center gap-3 rounded-xl ${cardDrag.over === index ? 'bg-[#f4f0ff]' : ''}`}>
               <img src={card.image} alt="" className="h-20 w-16 rounded-lg object-cover" />
               <input
                 value={card.url}
@@ -140,12 +138,7 @@ export default function AdminHomePage() {
                 placeholder="게시글 주소"
                 className="h-10 min-w-0 flex-1 rounded-xl border border-[#e8eef2] px-3 text-sm font-bold outline-none"
               />
-              <button type="button" disabled={index === 0} onClick={() => setHome({ ...home, magazineCards: move(home.magazineCards, index, -1) })} className="text-sm font-bold text-[#757b80] disabled:opacity-40">
-                위
-              </button>
-              <button type="button" disabled={index === home.magazineCards.length - 1} onClick={() => setHome({ ...home, magazineCards: move(home.magazineCards, index, 1) })} className="text-sm font-bold text-[#757b80] disabled:opacity-40">
-                아래
-              </button>
+              <ReorderHandle {...cardDrag.handleProps(index)} />
               <button type="button" onClick={() => setHome({ ...home, magazineCards: home.magazineCards.filter((_, item) => item !== index) })} className="text-sm font-bold text-[#8b9399]">
                 삭제
               </button>
@@ -168,15 +161,6 @@ export default function AdminHomePage() {
       </section>
     </div>
   );
-}
-
-function move<T>(items: T[], index: number, direction: -1 | 1) {
-  const target = index + direction;
-  if (target < 0 || target >= items.length) return items;
-  const next = items.slice();
-  const [item] = next.splice(index, 1);
-  next.splice(target, 0, item);
-  return next;
 }
 
 function replaceCard(cards: HomeMagazineCard[], index: number, card: HomeMagazineCard) {

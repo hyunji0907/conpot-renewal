@@ -5,14 +5,37 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GoogleMapView, routeForStops } from '@/components/google-map';
 import { CourseRow, Photo, PlayIcon } from '@/components/photo';
-import { isPlaceSaved, markVisit, placeRating, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
-import { contentLabel, contentOf, courseUpdatedLabel, formatMeters, placeOf, publicCourses, transitLabel } from '@/lib/catalog-view';
+import { formatVisitDate, isPlaceSaved, markVisit, placeRating, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
+import { OPERATOR_EMAIL } from '@/lib/profile-store';
+import { locateForVisit } from '@/lib/visit-geo';
+import { contentLabel, contentOf, courseAuthor, courseUpdatedLabel, formatMeters, placeOf, publicCourses, transitLabel } from '@/lib/catalog-view';
 import type { PlaceTransit } from '@/lib/catalog';
 import { youtubeId, youtubeThumbnail } from '@/lib/video';
 import { useCatalog } from '@/lib/use-catalog';
+import { useViewer } from '@/lib/use-viewer';
+import { useSignedIn } from '@/components/create-course-link';
 
 type PageProps = { params: Promise<{ id: string }> };
 type AutoTransit = PlaceTransit;
+
+function stampDate(date: string | null) {
+  const value = date && date !== '오늘' ? date : formatVisitDate();
+  const short = value.match(/^(\d{2})\.(\d{2})\.(\d{2})$/);
+  return short ? `20${short[1]}.${short[2]}.${short[3]}` : value;
+}
+
+function VisitStamp({ date }: { date: string | null }) {
+  return (
+    <div className="mx-auto flex h-[168px] w-[168px] flex-col items-center justify-center rounded-full border-[6px] border-[#6f31f9] bg-white shadow-[0_8px_16px_rgba(23,25,26,0.14)]">
+      <img src="/conpot-mark.png" alt="" className="h-14 w-14 object-contain" />
+      <p className="mt-1 text-center text-[15px] font-bold leading-[1.15] text-[#6f31f9]">
+        방문 인증
+        <br />
+        {stampDate(date)}
+      </p>
+    </div>
+  );
+}
 
 function VideoStrip({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -52,16 +75,26 @@ export default function PlacePage({ params }: PageProps) {
   const { id } = React.use(params);
   const router = useRouter();
   const { catalog } = useCatalog();
+  const viewer = useViewer();
   const place = placeOf(catalog, id);
   const content = contentLabel(contentOf(catalog, place?.featuredContentId ?? null));
   const [visitOpen, setVisitOpen] = useState(false);
   const [visitDate, setVisitDate] = useState<string | null>(null);
+  const [visitNote, setVisitNote] = useState<string | null>(null);
+  const [visitPending, setVisitPending] = useState(false);
+  const signedIn = useSignedIn();
   const [saved, setSaved] = useState(false);
   const [rating, setRating] = useState(0);
   const [autoTransit, setAutoTransit] = useState<AutoTransit[] | null>(null);
 
   useEffect(() => {
     if (!place) return;
+    if (!signedIn) {
+      setVisitDate(null);
+      setSaved(false);
+      setRating(0);
+      return;
+    }
     const load = () => {
       setVisitDate(visitFor(place.id)?.date ?? null);
       setSaved(isPlaceSaved(place.id));
@@ -69,12 +102,73 @@ export default function PlacePage({ params }: PageProps) {
     };
     load();
     return subscribeCourses(load);
-  }, [place]);
+  }, [place, signedIn]);
 
-  const openVisit = () => {
+  const ensureSignedIn = async () => {
+    if (!place) return false;
+    if (signedIn) return true;
+    try {
+      const response = await fetch('/api/auth/session');
+      const session = response.ok ? ((await response.json()) as { user?: unknown }) : null;
+      if (session?.user) return true;
+    } catch {
+      // 세션을 확인하지 못하면 로그인 화면으로 보냅니다.
+    }
+    router.push(`/login?callbackUrl=${encodeURIComponent(`/places/${place.id}`)}`);
+    return false;
+  };
+
+  const isOperatorAccount = async () => {
+    try {
+      const response = await fetch('/api/auth/session');
+      const session = response.ok ? ((await response.json()) as { user?: { email?: string | null } }) : null;
+      return session?.user?.email === OPERATOR_EMAIL;
+    } catch {
+      return false;
+    }
+  };
+
+  const finishVisit = () => {
     if (!place) return;
     markVisit(place.id);
     setVisitDate(visitFor(place.id)?.date ?? null);
+    setVisitNote(null);
+    setVisitOpen(true);
+  };
+
+  const savePlace = async () => {
+    if (!place) return;
+    if (!(await ensureSignedIn())) return;
+    togglePlaceSave(place.id);
+  };
+
+  const openVisit = async () => {
+    if (!place || visitPending) return;
+    if (!(await ensureSignedIn())) return;
+    const existing = visitFor(place.id);
+    if (existing) {
+      setVisitDate(existing.date);
+      setVisitNote(null);
+      setVisitOpen(true);
+      return;
+    }
+    if (await isOperatorAccount()) {
+      finishVisit();
+      return;
+    }
+    if (place.lat == null || place.lng == null) {
+      setVisitNote('이 장소의 위치가 등록되어 있지 않아요.');
+      setVisitOpen(true);
+      return;
+    }
+    setVisitPending(true);
+    const result = await locateForVisit(place.lat, place.lng);
+    setVisitPending(false);
+    if (result.ok) {
+      finishVisit();
+      return;
+    }
+    setVisitNote(result.message);
     setVisitOpen(true);
   };
 
@@ -135,8 +229,8 @@ export default function PlacePage({ params }: PageProps) {
       </div>
       </div>
       <div className="px-5 pt-4">
-        <h1 className="text-[30px] font-bold leading-10">{place.name}</h1>
-        <p className="mt-1 flex items-center text-sm font-bold">
+        <h1 className="text-[30px] font-bold leading-[1.15]">{place.name}</h1>
+        <p className="mt-1 flex items-center text-sm font-bold text-[#757b80]">
           <span className="flex items-center gap-0.5">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
               <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v1.2a2.2 2.2 0 0 0 0 4.1v1.7A2.5 2.5 0 0 1 17.5 18h-11A2.5 2.5 0 0 1 4 15.5v-1.7a2.2 2.2 0 0 0 0-4.1V8.5Z" stroke="currentColor" strokeWidth="1.6" />
@@ -158,7 +252,7 @@ export default function PlacePage({ params }: PageProps) {
         <VideoStrip>
           {place.videos.map((video) => (
             <a key={video.url || video.label} href={video.url || undefined} target="_blank" rel="noopener noreferrer" className="w-[126px] shrink-0">
-              <div className="relative h-[74px] overflow-hidden rounded-lg bg-[#d9e2ea]">
+              <div className="relative aspect-video overflow-hidden rounded-lg bg-[#d9e2ea]">
                 <Photo seed={video.label} src={video.thumbnail || (youtubeId(video.url) ? youtubeThumbnail(youtubeId(video.url)) : undefined)} alt={video.label} />
                 <PlayIcon />
               </div>
@@ -168,17 +262,17 @@ export default function PlacePage({ params }: PageProps) {
         </VideoStrip>
       ) : null}
       <div className="mt-4 grid grid-cols-3 border-y border-[#e8eef2] py-3 text-center text-sm font-bold">
-        <button type="button" aria-pressed={saved} onClick={() => togglePlaceSave(place.id)} className={`flex flex-col items-center gap-1 ${saved ? 'text-[#6f31f9]' : 'text-[#464a4d]'}`}>
+        <button type="button" aria-pressed={saved} onClick={savePlace} className={`flex flex-col items-center gap-1 ${saved ? 'text-[#6f31f9]' : 'text-[#464a4d]'}`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 20.2s-6.8-4.2-6.8-8.7a3.9 3.9 0 0 1 6.8-2.6 3.9 3.9 0 0 1 6.8 2.6c0 4.5-6.8 8.7-6.8 8.7Z" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
           </svg>
           저장
         </button>
-        <button type="button" aria-pressed={Boolean(visitDate)} onClick={openVisit} className={`flex flex-col items-center gap-1 border-x border-[#e8eef2] ${visitDate ? 'text-[#6f31f9]' : 'text-[#464a4d]'}`}>
+        <button type="button" aria-pressed={Boolean(visitDate)} disabled={visitPending} onClick={openVisit} className={`flex flex-col items-center gap-1 border-x border-[#e8eef2] disabled:opacity-60 ${visitDate ? 'text-[#6f31f9]' : 'text-[#464a4d]'}`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          방문 인증
+          {visitPending ? '확인 중' : '방문 인증'}
         </button>
         <button type="button" className="flex flex-col items-center gap-1 text-[#464a4d]">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -238,18 +332,22 @@ export default function PlacePage({ params }: PageProps) {
         <div className="mt-3 flex flex-col gap-4">
           {publicCourses(catalog)
             .filter((course) => course.stops.some((stop) => stop.placeId === place.id))
-            .map((course) => (
-              <CourseRow
-                key={course.id}
-                href={`/courses/${course.id}`}
-                title={course.title}
-                subtitle={course.subtitle}
-                author={course.author || '콘팟'}
-                meta={courseUpdatedLabel(course.updatedAt)}
-                cover={course.cover}
-                route={routeForStops(course.stops, (placeId) => placeOf(catalog, placeId))}
-              />
-            ))}
+            .map((course) => {
+              const author = courseAuthor(catalog, course.author, viewer);
+              return (
+                <CourseRow
+                  key={course.id}
+                  href={`/courses/${course.id}`}
+                  title={course.title}
+                  subtitle={course.subtitle}
+                  author={author.name}
+                  authorImage={author.image}
+                  meta={courseUpdatedLabel(course.updatedAt)}
+                  cover={course.cover}
+                  route={routeForStops(course.stops, (placeId) => placeOf(catalog, placeId))}
+                />
+              );
+            })}
           {publicCourses(catalog).every((course) => course.stops.every((stop) => stop.placeId !== place.id)) ? (
             <p className="text-sm font-bold text-[#8b9399]">이 장소가 포함된 공개 코스가 없어요.</p>
           ) : null}
@@ -262,24 +360,20 @@ export default function PlacePage({ params }: PageProps) {
             <button type="button" className="absolute right-4 top-4 text-2xl leading-none text-[#8b9399]" aria-label="닫기" onClick={() => setVisitOpen(false)}>
               ×
             </button>
-            <div className="relative mx-auto flex h-[156px] w-[156px] flex-col items-center justify-center text-[#6f31f9]">
-              <svg className="absolute inset-0" viewBox="0 0 156 156" fill="none" aria-hidden="true">
-                <circle cx="78" cy="78" r="72" stroke="currentColor" strokeWidth="3" />
-              </svg>
-              <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                <path d="M34 16a14 14 0 1 0 3.2 12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-                <path d="m33 9 6.5 9-10 1" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <p className="mt-1 text-[13px] font-bold leading-tight">
-                방문 인증
-                <br />
-                {visitDate ?? '오늘'}
-              </p>
-            </div>
-            <p className="mt-6 text-xl font-bold">방문 인증 완료!</p>
-            <p className="mt-2 text-base font-bold">
-              <span className="text-[#6f31f9]">{place.name}</span>에 다녀왔어요.
-            </p>
+            {visitNote ? (
+              <>
+                <p className="mt-8 text-xl font-bold">방문 인증</p>
+                <p className="mt-2 text-base font-bold leading-6 text-[#464a4d]">{visitNote}</p>
+              </>
+            ) : (
+              <>
+                <VisitStamp date={visitDate} />
+                <p className="mt-6 text-xl font-bold">방문 인증 완료!</p>
+                <p className="mt-2 text-base font-bold">
+                  <span className="text-[#6f31f9]">{place.name}</span>에 다녀왔어요.
+                </p>
+              </>
+            )}
             <button type="button" onClick={() => setVisitOpen(false)} className="mt-8 flex h-12 w-full items-center justify-center rounded-xl border border-[#e6e8ea] text-base font-bold">
               닫기
             </button>

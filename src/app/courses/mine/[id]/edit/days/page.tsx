@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
 import { emptyEntry, dropMissingStops, getCourse, placeRating, removeStop, reorderDay, setPlaceRating, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
-import { placeOf } from '@/lib/catalog-view';
+import { knownPlaceIds, placeOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useSheetHandoff } from '@/lib/sheet-motion';
 
@@ -141,7 +141,7 @@ export default function CourseDaysPage({ params }: PageProps) {
 
   useEffect(() => {
     if (!catalog) return;
-    dropMissingStops(id, catalog.places.map((place) => place.id));
+    dropMissingStops(id, knownPlaceIds(catalog));
   }, [catalog, id]);
 
   const routeDays: RouteDay[] = Array.from({ length: course?.dayCount || 1 }, (_, index) => index + 1).flatMap((item) => {

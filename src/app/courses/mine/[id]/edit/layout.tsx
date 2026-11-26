@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { getCourse, isSavedCourse } from '@/lib/course-store';
 
 export default function CourseEditLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -9,6 +10,11 @@ export default function CourseEditLayout({ children }: { children: React.ReactNo
   const [allowed, setAllowed] = useState(false);
 
   useEffect(() => {
+    const courseId = pathname.match(/^\/courses\/mine\/([^/]+)\/edit/)?.[1];
+    if (courseId && courseId !== 'new' && isSavedCourse(getCourse(courseId))) {
+      router.replace(`/courses/mine/${courseId}`);
+      return;
+    }
     let cancelled = false;
     fetch('/api/auth/session')
       .then((response) => response.json())

@@ -4,9 +4,13 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { CourseRouteMap, routeForStops } from '@/components/google-map';
 import { CreateCourseLink } from '@/components/create-course-link';
-import { CourseRow, MapPin, Photo, PlacePhotoCard } from '@/components/photo';
-import { contentOf, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
+import { SaveCourseButton } from '@/components/save-course-button';
+import { CourseRow, MapPin, Photo, PlacePhotoCard, ProgressRate } from '@/components/photo';
+import { courseVisits, loadCourses, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import type { OperatorCourse } from '@/lib/catalog';
+import { contentOf, courseAuthor, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
+import { useViewer } from '@/lib/use-viewer';
 
 const HERO_PHOTOS = ['home-hero-sea', 'home-hero-alley', 'home-hero-bridge', 'home-hero-night'];
 
@@ -71,10 +75,48 @@ const MAGAZINE_PHOTOS = ['magazine-spring', 'magazine-conan', 'magazine-seoul'];
 const INSTAGRAM_MAGAZINE_URL = 'https://www.instagram.com/';
 const THUMB_PADDING = { top: 16, right: 16, bottom: 16, left: 16 };
 
+function FeaturedCourse({ course, author, region, saved, visits, route }: { course: OperatorCourse; author: { name: string; image: string }; region: string; saved?: MyCourse; visits: PlaceVisit[]; route: ReturnType<typeof routeForStops> }) {
+  const matched = saved ? course.stops.filter((stop) => courseVisits(saved, visits).some((visit) => visit.placeId === stop.placeId)).length : 0;
+  const progress = course.stops.length ? Math.round((matched / course.stops.length) * 100) : 0;
+  return (
+    <article className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]">
+      <div className="relative h-40 bg-[#d9e2ea]">
+        {course.cover ? <Photo src={course.cover} alt={course.title} /> : <CourseRouteMap days={route} markerScale={8} padding={THUMB_PADDING} />}
+      </div>
+      <div className="px-4 py-3">
+        <p className="flex items-center gap-2 text-xs font-bold">
+          <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">
+            <Photo seed={author.name} src={author.image || undefined} alt="" />
+          </span>
+          {author.name}
+        </p>
+        {saved ? <p className="mt-2 text-xs font-bold text-[#757b80]">저장한 코스</p> : null}
+        <Link href={saved ? `/courses/mine/${saved.id}` : `/courses/${course.id}`} className="mt-1 block text-lg font-bold">
+          {course.title}
+        </Link>
+        <p className="mt-1 flex items-center gap-0.5 text-sm font-bold">
+          <MapPin />
+          <span className="truncate">{region} ·</span>
+          <span className="shrink-0 text-[#6f31f9]">총 {course.stops.length}곳</span>
+        </p>
+        {saved ? (
+          <div className="mt-3">
+            <ProgressRate rate={progress} />
+          </div>
+        ) : (
+          <SaveCourseButton course={course} className="mt-3 ml-auto flex w-fit rounded-lg px-3 py-2 text-sm font-bold" />
+        )}
+      </div>
+    </article>
+  );
+}
+
 export default function HomePage() {
   const { catalog } = useCatalog();
+  const viewer = useViewer();
   const places = (catalog?.places ?? []).filter((place) => place.status === 'active');
   const featured = featuredCourse(catalog);
+  const featuredAuthor = courseAuthor(catalog, featured?.author, viewer);
   const suggested = publicCourses(catalog)
     .filter((course) => !course.featured)
     .slice(0, 4);
@@ -84,7 +126,34 @@ export default function HomePage() {
   const magazineProfileUrl = catalog?.home?.magazineProfileUrl || INSTAGRAM_MAGAZINE_URL;
   const [current, setCurrent] = useState(0);
   const [outgoing, setOutgoing] = useState<number | null>(null);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [savedCourses, setSavedCourses] = useState<MyCourse[]>([]);
+  const [visits, setVisits] = useState<PlaceVisit[]>([]);
   const currentRef = useRef(0);
+
+  useEffect(() => {
+    const load = () => {
+      setSavedCourses(loadCourses());
+      setVisits(loadVisits());
+    };
+    load();
+    return subscribeCourses(load);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/session')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((session) => {
+        if (!cancelled) setSignedIn(Boolean(session?.user));
+      })
+      .catch(() => {
+        if (!cancelled) setSignedIn(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (currentRef.current < heroPhotos.length) return;
@@ -114,9 +183,11 @@ export default function HomePage() {
     <div className="pb-6">
       <div className="flex items-center justify-between px-2 pt-3">
         <img src="/conpot-logo.png" alt="콘팟" className="h-[45px] w-[45px] rounded-lg object-cover" />
-        <Link href="/login" className="px-2 text-sm font-bold text-[#464a4d]">
-          로그인
-        </Link>
+        {signedIn === false ? (
+          <Link href="/login" className="px-2 text-sm font-bold text-[#464a4d]">
+            로그인
+          </Link>
+        ) : null}
       </div>
 
       <section className="relative mx-4 mt-3 h-[362px] overflow-hidden rounded-[20px] bg-[#d9e2ea]">
@@ -176,46 +247,34 @@ export default function HomePage() {
       </PlaceStrip>
 
       {featured ? (
-        <article className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]">
-          <div className="relative h-40 bg-[#d9e2ea]">
-            {featured.cover ? <Photo src={featured.cover} alt={featured.title} /> : <CourseRouteMap days={routeFor(featured.stops)} markerScale={8} padding={THUMB_PADDING} />}
-          </div>
-          <div className="px-4 py-3">
-            <p className="flex items-center gap-2 text-xs font-bold">
-              <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">
-                <Photo seed={featured.author} alt="" />
-              </span>
-              {featured.author}
-            </p>
-            <Link href={`/courses/${featured.id}`} className="mt-1 block text-lg font-bold">
-              {featured.title}
-            </Link>
-            <p className="mt-1 flex items-center gap-0.5 text-sm font-bold">
-              <MapPin />
-              <span className="truncate">{courseSummary(catalog, featured).region} ·</span>
-              <span className="shrink-0 text-[#6f31f9]">총 {courseSummary(catalog, featured).count}곳</span>
-            </p>
-            <Link href="/login" className="mt-3 ml-auto flex w-fit rounded-lg bg-[#6f31f9] px-3 py-2 text-sm font-bold text-white">
-              이 코스 저장하기
-            </Link>
-          </div>
-        </article>
+        <FeaturedCourse
+          course={featured}
+          author={featuredAuthor}
+          region={courseSummary(catalog, featured).region}
+          saved={signedIn ? savedCourses.find((item) => item.sourceId === featured.id) : undefined}
+          visits={visits}
+          route={routeFor(featured.stops)}
+        />
       ) : null}
 
       <h2 className="mt-6 px-4 text-xl font-bold">이런 코스는 어때요?</h2>
       <div className="mt-3 flex flex-col gap-4 px-4">
-        {suggested.map((course) => (
-          <CourseRow
-            key={course.id}
-            href={`/courses/${course.id}`}
-            title={course.title}
-            subtitle={course.subtitle}
-            author={course.author || '콘팟'}
-            meta={courseUpdatedLabel(course.updatedAt)}
-            cover={course.cover}
-            route={routeFor(course.stops)}
-          />
-        ))}
+        {suggested.map((course) => {
+          const author = courseAuthor(catalog, course.author, viewer);
+          return (
+            <CourseRow
+              key={course.id}
+              href={`/courses/${course.id}`}
+              title={course.title}
+              subtitle={course.subtitle}
+              author={author.name}
+              authorImage={author.image}
+              meta={courseUpdatedLabel(course.updatedAt)}
+              cover={course.cover}
+              route={routeFor(course.stops)}
+            />
+          );
+        })}
         {catalog && !featured && suggested.length === 0 ? <p className="text-sm font-bold text-[#8b9399]">아직 공개된 코스가 없어요.</p> : null}
         <CreateCourseLink className="flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
           나만의 코스 만들기

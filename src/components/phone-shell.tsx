@@ -5,6 +5,7 @@ import { BottomNav } from '@/components/bottom-nav';
 
 export function PhoneShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
   if (pathname.startsWith('/admin')) return <>{children}</>;
 
   return (

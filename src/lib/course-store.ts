@@ -1,3 +1,6 @@
+import { GENERAL_PLACES_EVENT } from '@/lib/general-places';
+import { OPERATOR_EMAIL } from '@/lib/profile-store';
+
 export type CourseStop = { placeId: string; day: number; order: number };
 
 export type PlaceEntry = {
@@ -9,6 +12,7 @@ export type PlaceEntry = {
 
 export type MyCourse = {
   id: string;
+  sourceId?: string;
   title: string;
   intro: string;
   dayCount: number;
@@ -17,9 +21,10 @@ export type MyCourse = {
   stops: CourseStop[];
   entries: Record<string, PlaceEntry>;
   updatedAt: string;
+  savedAt?: string;
 };
 
-export type PlaceVisit = { placeId: string; date: string };
+export type PlaceVisit = { placeId: string; date: string; at?: string };
 
 const COURSE_KEY = 'conpot.courses';
 const VISIT_KEY = 'conpot.visits';
@@ -78,10 +83,76 @@ export function getCourse(id: string) {
   return loadCourses().find((course) => course.id === id) ?? null;
 }
 
+export function isSavedCourse(course: { sourceId?: string } | null | undefined) {
+  return Boolean(course?.sourceId);
+}
+
 export function saveCourse(course: MyCourse) {
   const courses = loadCourses().filter((item) => item.id !== course.id);
   courses.unshift({ ...course, updatedAt: new Date().toISOString() });
   writeJson(COURSE_KEY, courses);
+}
+
+export function repairSavedCopy(source: {
+  id: string;
+  dayCount: number;
+  stops: CourseStop[];
+  entries?: Record<string, PlaceEntry>;
+}) {
+  const current = loadCourses().find((course) => course.sourceId === source.id);
+  if (!current || source.stops.length === 0) return;
+  const sourceIds = new Set(source.stops.map((stop) => stop.placeId));
+  const missing = source.stops.some((stop) => !current.stops.some((item) => item.placeId === stop.placeId));
+  if (!missing || !current.stops.every((stop) => sourceIds.has(stop.placeId))) return;
+  const entries = Object.fromEntries(
+    source.stops.map((stop) => [stop.placeId, current.entries[stop.placeId] ?? emptyEntry()]),
+  );
+  saveCourse({ ...current, dayCount: Math.max(current.dayCount, source.dayCount), stops: source.stops, entries });
+}
+
+export function saveCourseCopy(source: {
+  id: string;
+  title: string;
+  intro?: string;
+  dayCount: number;
+  links?: string[];
+  cover?: string;
+  stops: CourseStop[];
+  entries?: Record<string, PlaceEntry>;
+}) {
+  const existing = loadCourses().find((course) => course.sourceId === source.id);
+  const entries = Object.fromEntries(source.stops.map((stop) => [stop.placeId, existing?.entries[stop.placeId] ?? emptyEntry()]));
+  const next: MyCourse = {
+    id: existing?.id ?? createCourseId(),
+    sourceId: source.id,
+    title: source.title,
+    intro: source.intro ?? '',
+    dayCount: source.dayCount,
+    links: source.links ?? [],
+    cover: source.cover ?? '',
+    stops: source.stops,
+    entries,
+    updatedAt: new Date().toISOString(),
+    savedAt: existing?.savedAt ?? new Date().toISOString(),
+  };
+  saveCourse(next);
+  return next.id;
+}
+
+export function courseVisits(course: { sourceId?: string; savedAt?: string }, visits: PlaceVisit[]) {
+  if (!course.sourceId) return visits;
+  if (!course.savedAt) return [];
+  return visits.filter((visit) => Boolean(visit.at && visit.at >= course.savedAt!));
+}
+
+export function stampSavedCourses() {
+  const courses = loadCourses();
+  if (courses.every((course) => !course.sourceId || course.savedAt)) return;
+  const savedAt = new Date().toISOString();
+  writeJson(
+    COURSE_KEY,
+    courses.map((course) => (course.sourceId && !course.savedAt ? { ...course, savedAt } : course)),
+  );
 }
 
 export function deleteCourse(id: string) {
@@ -206,7 +277,89 @@ export function visitFor(placeId: string) {
 export function markVisit(placeId: string) {
   const visits = loadVisits();
   if (visits.some((visit) => visit.placeId === placeId)) return;
-  writeJson(VISIT_KEY, [...visits, { placeId, date: formatVisitDate() }]);
+  writeJson(VISIT_KEY, [...visits, { placeId, date: formatVisitDate(), at: new Date().toISOString() }]);
+}
+
+export function clearVisit(placeId: string) {
+  writeJson(
+    VISIT_KEY,
+    loadVisits().filter((visit) => visit.placeId !== placeId),
+  );
+}
+
+const OWNER_KEY = 'conpot.data-owner';
+const PLACES_KEY = 'conpot.general-places';
+
+type ViewerBucket = {
+  courses: string | null;
+  visits: string | null;
+  saved: string | null;
+  ratings: string | null;
+  places: string | null;
+};
+
+function bucketKey(email: string) {
+  return `conpot.bucket.${email}`;
+}
+
+function readBucket(): ViewerBucket {
+  return {
+    courses: window.localStorage.getItem(COURSE_KEY),
+    visits: window.localStorage.getItem(VISIT_KEY),
+    saved: window.localStorage.getItem(SAVED_PLACE_KEY),
+    ratings: window.localStorage.getItem(RATING_KEY),
+    places: window.localStorage.getItem(PLACES_KEY),
+  };
+}
+
+function bucketHasData(bucket: ViewerBucket) {
+  return [bucket.courses, bucket.visits, bucket.saved, bucket.ratings, bucket.places].some((value) => value && value !== '[]' && value !== '{}');
+}
+
+function writeBucket(email: string, bucket: ViewerBucket) {
+  window.localStorage.setItem(bucketKey(email), JSON.stringify(bucket));
+}
+
+function applyBucket(bucket: ViewerBucket | null) {
+  const next = bucket ?? { courses: '[]', visits: '[]', saved: '[]', ratings: '{}', places: '[]' };
+  const pairs: [string, string | null][] = [
+    [COURSE_KEY, next.courses],
+    [VISIT_KEY, next.visits],
+    [SAVED_PLACE_KEY, next.saved],
+    [RATING_KEY, next.ratings],
+    [PLACES_KEY, next.places],
+  ];
+  pairs.forEach(([key, value]) => {
+    if (!value) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  });
+}
+
+export function bindViewerAccount(email: string) {
+  if (typeof window === 'undefined' || !email) return;
+  const owner = window.localStorage.getItem(OWNER_KEY) || '';
+  if (owner === email) return;
+  const current = readBucket();
+  if (!owner && bucketHasData(current)) {
+    writeBucket(OPERATOR_EMAIL, current);
+    if (email === OPERATOR_EMAIL) {
+      window.localStorage.setItem(OWNER_KEY, email);
+      return;
+    }
+  } else if (owner) {
+    writeBucket(owner, current);
+  }
+  const raw = window.localStorage.getItem(bucketKey(email));
+  let stored: ViewerBucket | null = null;
+  try {
+    stored = raw ? (JSON.parse(raw) as ViewerBucket) : null;
+  } catch {
+    stored = null;
+  }
+  applyBucket(stored);
+  window.localStorage.setItem(OWNER_KEY, email);
+  window.dispatchEvent(new Event(EVENT));
+  window.dispatchEvent(new Event(GENERAL_PLACES_EVENT));
 }
 
 export function subscribeCourses(listener: () => void) {

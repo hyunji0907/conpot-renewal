@@ -5,14 +5,16 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { CourseRouteMap, routeForStops } from '@/components/google-map';
 import { CreateCourseLink } from '@/components/create-course-link';
+import { SaveCourseButton } from '@/components/save-course-button';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
-import { dropMissingStops, loadCourses, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
-import { courseSummary, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
+import { courseVisits, dropMissingStops, isSavedCourse, loadCourses, loadVisits, repairSavedCopy, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { courseAuthor, courseOf, courseSummary, dominantRegion, knownPlaceIds, placeOf, publicCourses } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
+import { useViewer } from '@/lib/use-viewer';
 
 const CARD_PADDING = { top: 16, right: 16, bottom: 16, left: 16 };
 
-function CourseCard({ title, region, count, href, author, progress, route = [], cover }: { title: string; region: string; count: string; href: string; author: string; progress?: number; route?: ReturnType<typeof routeForStops>; cover?: string }) {
+function CourseCard({ title, region, count, href, author, image, progress, route = [], cover, save, kind }: { title: string; region: string; count: string; href: string; author: string; image?: string; progress?: number; route?: ReturnType<typeof routeForStops>; cover?: string; save?: { id: string; title: string; intro: string; dayCount: number; links: string[]; cover: string; stops: { placeId: string; day: number; order: number }[]; entries: Record<string, { rating: number; description: string; tips: string[]; photos: string[] }> }; kind?: 'created' | 'saved' }) {
   return (
     <article className="overflow-hidden rounded-[20px] border border-[#e8eef2]">
       <div className="relative h-40 bg-[#d9e2ea]">
@@ -21,10 +23,11 @@ function CourseCard({ title, region, count, href, author, progress, route = [], 
       <div className="px-4 py-3">
         <p className="flex items-center gap-2 text-xs font-bold">
           <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">
-            <Photo seed={author} alt="" />
+            <Photo seed={author} src={image || undefined} alt="" />
           </span>
           {author}
         </p>
+        {kind ? <p className={`mt-2 text-xs font-bold ${kind === 'saved' ? 'text-[#757b80]' : 'text-[#6f31f9]'}`}>{kind === 'saved' ? '저장한 코스' : '내가 만든 코스'}</p> : null}
         <Link href={href} className="mt-1 block text-lg font-bold">
           {title}
         </Link>
@@ -33,11 +36,9 @@ function CourseCard({ title, region, count, href, author, progress, route = [], 
           <span className="truncate">{region} ·</span>
           <span className="shrink-0 text-[#6f31f9]">{count}</span>
         </p>
-        {progress === undefined ? (
-          <Link href="/login" className="mt-3 ml-auto flex w-fit rounded-lg bg-[#6f31f9] px-3 py-2 text-sm font-bold text-white">
-            이 코스 저장하기
-          </Link>
-        ) : (
+        {progress === undefined && save ? (
+          <SaveCourseButton course={save} className="mt-3 ml-auto flex w-fit rounded-lg px-3 py-2 text-sm font-bold" />
+        ) : progress === undefined ? null : (
           <div className="mt-3">
             <ProgressRate rate={progress} />
           </div>
@@ -47,10 +48,19 @@ function CourseCard({ title, region, count, href, author, progress, route = [], 
   );
 }
 
+function savedCourseState(courseId: string, stops: { placeId: string }[], copies: MyCourse[], visits: PlaceVisit[], signedIn: boolean) {
+  if (!signedIn) return null;
+  const copy = copies.find((item) => item.sourceId === courseId);
+  if (!copy) return null;
+  const matched = stops.filter((stop) => courseVisits(copy, visits).some((visit) => visit.placeId === stop.placeId)).length;
+  return { href: `/courses/mine/${copy.id}`, progress: stops.length ? Math.round((matched / stops.length) * 100) : 0 };
+}
+
 function CoursesBody() {
   const tab = useSearchParams().get('tab');
   const mine = tab === 'mine' || tab === 'empty';
   const { catalog } = useCatalog();
+  const viewer = useViewer();
   const published = publicCourses(catalog);
   const routeFor = (stops: { placeId: string; day: number; order: number }[]) => routeForStops(stops, (placeId) => placeOf(catalog, placeId));
   const [saved, setSaved] = useState<MyCourse[]>([]);
@@ -58,6 +68,7 @@ function CoursesBody() {
 
   useEffect(() => {
     const load = () => {
+      stampSavedCourses();
       setSaved(loadCourses());
       setVisits(loadVisits());
     };
@@ -67,9 +78,10 @@ function CoursesBody() {
 
   useEffect(() => {
     if (!catalog) return;
-    const ids = catalog.places.map((place) => place.id);
-    saved.forEach((course) => dropMissingStops(course.id, ids));
-  }, [catalog, saved]);
+    catalog.courses.forEach((course) => repairSavedCopy(course));
+    const ids = knownPlaceIds(catalog);
+    loadCourses().forEach((course) => dropMissingStops(course.id, ids));
+  }, [catalog]);
 
   return (
     <div className="px-4 pb-8 pt-3">
@@ -95,7 +107,19 @@ function CoursesBody() {
         </svg>
       </button>
 
-      {mine && saved.length === 0 ? (
+      {mine && !viewer.ready ? <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">코스를 불러오는 중...</p> : null}
+
+      {mine && viewer.ready && !viewer.signedIn ? (
+        <section className="mt-10 text-center">
+          <p className="text-lg font-bold">로그인하면 내 코스를 볼 수 있어요.</p>
+          <p className="mt-2 text-sm font-bold text-[#464a4d]">저장한 코스와 직접 만든 코스는 로그인한 뒤에 열려요.</p>
+          <Link href="/login?callbackUrl=%2Fcourses%3Ftab%3Dmine" className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+            로그인
+          </Link>
+        </section>
+      ) : null}
+
+      {mine && viewer.signedIn && saved.length === 0 ? (
         <section className="mt-10 text-center">
           <p className="text-lg font-bold">아직 담은 코스가 없어요.</p>
           <p className="mt-2 text-sm font-bold text-[#464a4d]">나만의 성지순례 지도를 제작해보세요.</p>
@@ -105,13 +129,14 @@ function CoursesBody() {
         </section>
       ) : null}
 
-      {mine && saved.length > 0 ? (
+      {mine && viewer.signedIn && saved.length > 0 ? (
         <div className="mt-4 flex flex-col gap-4">
           {saved.map((course) => {
-            const visited = course.stops.filter((stop) => visits.some((visit) => visit.placeId === stop.placeId)).length;
+            const visited = course.stops.filter((stop) => courseVisits(course, visits).some((visit) => visit.placeId === stop.placeId)).length;
             const progress = course.stops.length ? Math.round((visited / course.stops.length) * 100) : 0;
-            const place = placeOf(catalog, course.stops[0]?.placeId ?? '');
-            const region = place ? regionOf(catalog, place.regionId)?.label : '';
+            const region = dominantRegion(catalog, course.stops);
+            const source = course.sourceId ? courseOf(catalog, course.sourceId) : null;
+            const author = source ? courseAuthor(catalog, source.author, viewer) : { name: viewer.name, image: viewer.image };
             return (
               <CourseCard
                 key={course.id}
@@ -119,10 +144,12 @@ function CoursesBody() {
                 region={region || '장소 없음'}
                 count={`총 ${course.stops.length}곳`}
                 href={`/courses/mine/${course.id}`}
-                author="sojuhanjan"
+                author={author.name}
+                image={author.image}
                 progress={progress}
                 cover={course.cover}
                 route={routeFor(course.stops)}
+                kind={isSavedCourse(course) ? 'saved' : 'created'}
               />
             );
           })}
@@ -132,19 +159,28 @@ function CoursesBody() {
         </div>
       ) : null}
 
-      {mine && saved.length === 0 && published[0] ? (
+      {mine && viewer.signedIn && saved.length === 0 && published[0] ? (
         <>
           <h2 className="mt-8 text-xl font-bold">처음이라면 이 코스부터</h2>
           <div className="mt-4 flex flex-col gap-4">
-            <CourseCard
-              title={published[0].title}
-              region={courseSummary(catalog, published[0]).region}
-              count={`총 ${courseSummary(catalog, published[0]).count}곳`}
-              href={`/courses/${published[0].id}`}
-              author={published[0].author || '콘팟'}
-              cover={published[0].cover}
-              route={routeFor(published[0].stops)}
-            />
+            {(() => {
+              const savedState = savedCourseState(published[0].id, published[0].stops, saved, visits, viewer.signedIn);
+              return (
+                <CourseCard
+                  title={published[0].title}
+                  region={courseSummary(catalog, published[0]).region}
+                  count={`총 ${courseSummary(catalog, published[0]).count}곳`}
+                  href={savedState?.href ?? `/courses/${published[0].id}`}
+                  author={courseAuthor(catalog, published[0].author, viewer).name}
+                  image={courseAuthor(catalog, published[0].author, viewer).image}
+                  cover={published[0].cover}
+                  route={routeFor(published[0].stops)}
+                  save={savedState ? undefined : published[0]}
+                  kind={savedState ? 'saved' : undefined}
+                  progress={savedState?.progress}
+                />
+              );
+            })()}
           </div>
         </>
       ) : null}
@@ -157,16 +193,22 @@ function CoursesBody() {
         <div className="mt-4 flex flex-col gap-4">
           {published.map((course) => {
             const summary = courseSummary(catalog, course);
+            const author = courseAuthor(catalog, course.author, viewer);
+            const savedState = savedCourseState(course.id, course.stops, saved, visits, viewer.signedIn);
             return (
               <CourseCard
                 key={course.id}
                 title={course.title}
                 region={summary.region}
                 count={`총 ${summary.count}곳`}
-                href={`/courses/${course.id}`}
-                author={course.author || '콘팟'}
+                href={savedState?.href ?? `/courses/${course.id}`}
+                author={author.name}
+                image={author.image}
                 cover={course.cover}
                 route={routeFor(course.stops)}
+                save={savedState ? undefined : course}
+                kind={savedState ? 'saved' : undefined}
+                progress={savedState?.progress}
               />
             );
           })}

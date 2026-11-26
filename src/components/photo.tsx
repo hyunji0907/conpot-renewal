@@ -100,6 +100,7 @@ export function CourseRow({
   title,
   subtitle,
   author,
+  authorImage,
   meta,
   cover,
   route = [],
@@ -109,6 +110,7 @@ export function CourseRow({
   title: string;
   subtitle?: string;
   author: string;
+  authorImage?: string;
   meta?: string;
   cover?: string;
   route?: RouteDay[];
@@ -122,12 +124,12 @@ export function CourseRow({
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
         <div>
-          <p className="truncate text-sm font-bold leading-5">{title}</p>
+          <p className="line-clamp-2 text-sm font-bold leading-5">{title}</p>
           {subtitle ? <p className="truncate text-sm font-bold leading-5">{subtitle}</p> : null}
         </div>
         <span className="flex items-center gap-1 text-xs font-bold">
           <span className="h-[22px] w-[22px] overflow-hidden rounded-full bg-[#d9e2ea]">
-            <Photo seed={author} alt="" />
+            <Photo seed={author} src={authorImage || undefined} alt="" />
           </span>
           <span className="text-[#17191a]">{author}</span>
           {meta ? <span className="text-[#8b9399]">{meta}</span> : null}

@@ -77,12 +77,18 @@ export type HomeContent = {
   magazineCards: HomeMagazineCard[];
 };
 
+export type OperatorProfile = {
+  nickname: string;
+  photo: string;
+};
+
 export type Catalog = {
   regions: Region[];
   contents: Content[];
   places: Place[];
   courses: OperatorCourse[];
   home: HomeContent;
+  profile?: OperatorProfile;
 };
 
 export const CONTENT_TYPES: { value: ContentType; label: string }[] = [
@@ -353,6 +359,7 @@ export const defaultCatalog: Catalog = {
   ],
   courses: [],
   home: { heroPhotos: [], magazineProfileUrl: '', magazineCards: [] },
+  profile: { nickname: '', photo: '' },
 };
 
 export function emptyOperatorCourse(): OperatorCourse {
