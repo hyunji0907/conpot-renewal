@@ -8,7 +8,7 @@ export function PhoneShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    const meta = document.querySelector('meta[name="viewport"]');
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
     if (meta && !meta.content.includes('interactive-widget')) {
       meta.setAttribute('content', `${meta.content}, interactive-widget=overlays-content`);
     }
