@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth, signIn } from '@/auth';
+import { missingAuthEnv } from '@/lib/auth-env';
 
 function GoogleMark() {
   return (
@@ -43,7 +44,7 @@ function redirectTarget(value: string | undefined) {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string; error?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; error?: string; missing?: string }>;
 }) {
   const params = await searchParams;
   const redirectTo = redirectTarget(params.callbackUrl);
@@ -63,7 +64,11 @@ export default async function LoginPage({
       </header>
       <div className="relative flex flex-1 flex-col justify-center px-4 pb-8">
         {params.error ? (
-          <p className="mb-6 text-center text-sm font-bold text-[#d92d20]">로그인이 취소되었거나 완료되지 않았습니다.</p>
+          <p className="mb-6 text-center text-sm font-bold text-[#d92d20]">
+            {params.error === 'config'
+              ? `로그인 설정이 배포에 없습니다: ${(params.missing ?? '').split(',').filter(Boolean).join(', ')}`
+              : '로그인이 취소되었거나 완료되지 않았습니다.'}
+          </p>
         ) : null}
         <div className="flex flex-col gap-3">
         {PROVIDERS.map((provider) => {
@@ -73,6 +78,8 @@ export default async function LoginPage({
               key={provider.id}
               action={async () => {
                 'use server';
+                const missing = missingAuthEnv();
+                if (missing.length) redirect(`/login?error=config&missing=${encodeURIComponent(missing.join(','))}`);
                 await signIn(provider.id, { redirectTo });
               }}
             >
