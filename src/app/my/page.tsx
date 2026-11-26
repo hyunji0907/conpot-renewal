@@ -10,35 +10,12 @@ import { displayName, loadProfile, OPERATOR_EMAIL, publishOperatorProfile, saveP
 import { contentOf, courseOf, placeOf, placeThumbnail, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { logout } from '@/app/my/logout';
+import { compressImage } from '@/lib/compress-image';
 
 type Account = { id: string; name: string; image: string; email: string };
 
 function readPhoto(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    const url = URL.createObjectURL(file);
-    image.onload = () => {
-      const max = 400;
-      const scale = Math.min(1, max / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      const context = canvas.getContext('2d');
-      if (!context) {
-        URL.revokeObjectURL(url);
-        reject(new Error('canvas'));
-        return;
-      }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg', 0.7));
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('image'));
-    };
-    image.src = url;
-  });
+  return compressImage(file, { maxEdge: 512 });
 }
 
 function SectionHeading({ children }: { children: string }) {
