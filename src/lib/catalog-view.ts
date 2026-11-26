@@ -12,9 +12,19 @@ export function courseAuthor(catalog: Catalog | null | undefined, author: string
   return { name: fallback, image: '' };
 }
 
+export function placeThumbnail(place: { photos?: { url: string }[] } | null | undefined) {
+  const photos = place?.photos ?? [];
+  return photos[1]?.url || photos[0]?.url || '';
+}
+
 export function placeOf(catalog: Catalog | null, id: string) {
   if (!catalog || !id) return null;
   return catalog.places.find((place) => place.id === id) ?? catalog.courses.flatMap((course) => course.places ?? []).find((place) => place.id === id) ?? null;
+}
+
+export function isRegisteredPlace(catalog: Catalog | null | undefined, placeId: string | null | undefined) {
+  if (!catalog || !placeId || placeId.startsWith('g-')) return false;
+  return catalog.places.some((place) => place.id === placeId);
 }
 
 export function regionOf(catalog: Catalog | null, regionId: string) {
@@ -29,6 +39,12 @@ export function contentOf(catalog: Catalog | null, contentId: string | null) {
 export function contentLabel(content: Content | null) {
   if (!content) return '';
   return content.year ? `${content.title}(${content.year})` : content.title;
+}
+
+export function matchesQuery(text: string, query: string) {
+  const needle = query.toLowerCase().replace(/\s+/g, '');
+  if (!needle) return false;
+  return text.toLowerCase().replace(/\s+/g, '').includes(needle);
 }
 
 export function placeKeywords(catalog: Catalog, place: Place) {

@@ -57,16 +57,15 @@ export default async function LoginPage({
           ←
         </Link>
         <p className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-base font-bold text-[#464a4d]">콘팟 l CONPOT</p>
-        <Link href="/" className="text-base font-bold text-[#464a4d]">
+        <Link href="/" className="text-base font-bold text-[#6f31f9]">
           둘러보기
         </Link>
       </header>
-      <div className="flex flex-col px-4 pb-8 pt-12">
-        <img src="/conpot-wordmark.png" alt="콘팟" className="mx-auto h-44 w-auto" />
+      <div className="relative flex flex-1 flex-col justify-center px-4 pb-8">
         {params.error ? (
-          <p className="mt-6 text-center text-sm font-bold text-[#d92d20]">로그인이 취소되었거나 완료되지 않았습니다.</p>
+          <p className="mb-6 text-center text-sm font-bold text-[#d92d20]">로그인이 취소되었거나 완료되지 않았습니다.</p>
         ) : null}
-        <div className="mt-8 flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
         {PROVIDERS.map((provider) => {
           const Mark = provider.mark;
           return (
@@ -86,12 +85,12 @@ export default async function LoginPage({
             </form>
           );
         })}
-        <p className="text-center text-xs font-bold leading-5 text-[#757b80]">
+        </div>
+        <p className="absolute bottom-8 left-4 right-4 text-center text-xs font-bold leading-5 text-[#757b80]">
           가입을 진행할 경우, 이용약관과 개인정보 수집 및
           <br />
           이용에 대해 동의한 것으로 간주됩니다.
         </p>
-        </div>
       </div>
     </div>
   );

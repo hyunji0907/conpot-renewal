@@ -93,7 +93,7 @@ export default function AdminHomePage() {
               </button>
             </div>
           ))}
-          {home.heroPhotos.length === 0 ? <p className="text-sm font-bold text-[#8b9399]">아직 올린 사진이 없어요. 비어 있으면 홈에는 기본 사진이 나옵니다.</p> : null}
+          {home.heroPhotos.length === 0 ? <p className="text-sm font-bold text-[#8b9399]">아직 올린 사진이 없어요. 비어 있으면 홈 히어로는 빈 화면으로 나옵니다.</p> : null}
         </div>
         <input
           ref={heroRef}
@@ -144,7 +144,7 @@ export default function AdminHomePage() {
               </button>
             </div>
           ))}
-          {home.magazineCards.length === 0 ? <p className="text-sm font-bold text-[#8b9399]">아직 카드가 없어요. 비어 있으면 홈에는 기본 사진이 나옵니다.</p> : null}
+          {home.magazineCards.length === 0 ? <p className="text-sm font-bold text-[#8b9399]">아직 카드가 없어요. 비어 있으면 홈에는 매거진 카드가 나오지 않습니다.</p> : null}
         </div>
         <input
           ref={cardRef}

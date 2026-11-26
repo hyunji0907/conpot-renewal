@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const ITEMS = [
-  { href: '/', label: '홈' },
-  { href: '/map', label: '지도' },
-  { href: '/courses', label: '코스' },
-  { href: '/my', label: 'my' },
+  { href: '/', label: '홈', icon: '/nav/home.png' },
+  { href: '/map', label: '지도', icon: '/nav/map.png' },
+  { href: '/courses', label: '코스', icon: '/nav/course.png' },
+  { href: '/my', label: 'my', icon: '/nav/my.png' },
 ] as const;
 
 export function BottomNav() {
@@ -22,8 +22,16 @@ export function BottomNav() {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex flex-1 items-center justify-center text-sm font-bold ${active ? 'text-[#6f31f9]' : 'text-[#757575]'}`}
+            className={`flex flex-1 flex-col items-center justify-center gap-0.5 text-sm font-bold leading-none ${active ? 'text-[#6f31f9]' : 'text-[#757575]'}`}
           >
+            <span
+              aria-hidden
+              className="h-4 w-4 shrink-0 bg-current"
+              style={{
+                WebkitMask: `url(${item.icon}) center / contain no-repeat`,
+                mask: `url(${item.icon}) center / contain no-repeat`,
+              }}
+            />
             {item.label}
           </Link>
         );

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GoogleMapView, routeForStops } from '@/components/google-map';
 import { CourseRow, Photo, PlayIcon } from '@/components/photo';
-import { formatVisitDate, isPlaceSaved, markVisit, placeRating, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
+import { formatVisitDate, isPlaceSaved, markVisit, placeRating, publishPlaceSaves, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
 import { OPERATOR_EMAIL } from '@/lib/profile-store';
 import { locateForVisit } from '@/lib/visit-geo';
 import { contentLabel, contentOf, courseAuthor, courseUpdatedLabel, formatMeters, placeOf, publicCourses, transitLabel } from '@/lib/catalog-view';
@@ -26,13 +26,16 @@ function stampDate(date: string | null) {
 
 function VisitStamp({ date }: { date: string | null }) {
   return (
-    <div className="mx-auto flex h-[168px] w-[168px] flex-col items-center justify-center rounded-full border-[6px] border-[#6f31f9] bg-white shadow-[0_8px_16px_rgba(23,25,26,0.14)]">
-      <img src="/conpot-mark.png" alt="" className="h-14 w-14 object-contain" />
-      <p className="mt-1 text-center text-[15px] font-bold leading-[1.15] text-[#6f31f9]">
-        방문 인증
-        <br />
-        {stampDate(date)}
-      </p>
+    <div className="relative mx-auto h-[168px] w-[168px] rotate-[14deg]">
+      <div className="absolute inset-2 rounded-full border-8 border-[#6f31f9] bg-white shadow-[0_8px_16px_rgba(23,25,26,0.14)]" />
+      <div className="relative flex h-full w-full flex-col items-center justify-center">
+        <img src="/conpot-mark.png?v=2" alt="" className="h-14 w-14 object-contain" />
+        <p className="mt-1 text-center text-[15px] font-bold leading-[1.15] text-[#6f31f9]">
+          방문 인증
+          <br />
+          {stampDate(date)}
+        </p>
+      </div>
     </div>
   );
 }
@@ -92,17 +95,22 @@ export default function PlacePage({ params }: PageProps) {
     if (!signedIn) {
       setVisitDate(null);
       setSaved(false);
-      setRating(0);
+      setRating(placeRating(place.id, { includePersonal: false, catalog: publicCourses(catalog) }));
       return;
     }
     const load = () => {
       setVisitDate(visitFor(place.id)?.date ?? null);
       setSaved(isPlaceSaved(place.id));
-      setRating(placeRating(place.id));
+      setRating(
+        placeRating(place.id, {
+          includePersonal: true,
+          catalog: publicCourses(catalog),
+        }),
+      );
     };
     load();
     return subscribeCourses(load);
-  }, [place, signedIn]);
+  }, [catalog, place, signedIn]);
 
   const ensureSignedIn = async () => {
     if (!place) return false;
@@ -140,6 +148,7 @@ export default function PlacePage({ params }: PageProps) {
     if (!place) return;
     if (!(await ensureSignedIn())) return;
     togglePlaceSave(place.id);
+    void publishPlaceSaves();
   };
 
   const openVisit = async () => {
@@ -216,9 +225,7 @@ export default function PlacePage({ params }: PageProps) {
           className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a] shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
           aria-label="뒤로"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
         </button>
       <div className="grid grid-cols-2">
         {heroPhotos.map((photo) => (
@@ -256,7 +263,7 @@ export default function PlacePage({ params }: PageProps) {
                 <Photo seed={video.label} src={video.thumbnail || (youtubeId(video.url) ? youtubeThumbnail(youtubeId(video.url)) : undefined)} alt={video.label} />
                 <PlayIcon />
               </div>
-              <p className="mt-1 line-clamp-2 text-sm font-bold">{video.label}</p>
+              <p className="mt-1 line-clamp-2 text-xs font-normal text-[#17191a]">{video.label}</p>
             </a>
           ))}
         </VideoStrip>
@@ -362,7 +369,7 @@ export default function PlacePage({ params }: PageProps) {
             </button>
             {visitNote ? (
               <>
-                <p className="mt-8 text-xl font-bold">방문 인증</p>
+                <p className="mt-8 text-xl font-bold">방문 인증 실패</p>
                 <p className="mt-2 text-base font-bold leading-6 text-[#464a4d]">{visitNote}</p>
               </>
             ) : (

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
 import { Photo } from '@/components/photo';
 import { addStop, getCourse, loadSavedPlaces, subscribeCourses, type MyCourse } from '@/lib/course-store';
-import { placeKeywords, placeOf } from '@/lib/catalog-view';
+import { matchesQuery, placeKeywords, placeOf, placeThumbnail } from '@/lib/catalog-view';
 import { saveGeneralPlace } from '@/lib/general-places';
 import type { Place } from '@/lib/catalog';
 import { useCatalog } from '@/lib/use-catalog';
@@ -69,7 +69,7 @@ export default function AddPlacePage({ params }: PageProps) {
   const places = (catalog?.places ?? []).filter((place) => {
     if (keyword) {
       const haystack = [place.name, place.address, ...(catalog ? placeKeywords(catalog, place) : [])].join(' ');
-      return haystack.toLowerCase().includes(keyword.toLowerCase());
+      return matchesQuery(haystack, keyword);
     }
     return savedOnly ? savedIds.includes(place.id) : place.status === 'active';
   });
@@ -293,7 +293,7 @@ export default function AddPlacePage({ params }: PageProps) {
                 return (
                 <article key={place.id} className="flex items-center gap-3">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
-                    <Photo seed={place.id} src={place.photos[0]?.url} alt={place.name} />
+                    <Photo seed={place.id} src={placeThumbnail(place)} alt={place.name} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-lg font-bold">{place.name}</p>

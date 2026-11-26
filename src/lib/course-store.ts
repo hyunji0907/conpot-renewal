@@ -238,11 +238,24 @@ export function loadPlaceRatings() {
   return readJson<Record<string, number>>(RATING_KEY, {});
 }
 
-export function placeRating(placeId: string) {
-  const stored = loadPlaceRatings()[placeId] ?? 0;
-  if (stored > 0) return stored;
-  for (const course of loadCourses()) {
-    const rating = course.entries[placeId]?.rating ?? 0;
+type RatedCourse = { entries?: Record<string, { rating?: number }> };
+
+export function placeRating(
+  placeId: string,
+  sources?: { personal?: RatedCourse[]; catalog?: RatedCourse[]; includePersonal?: boolean },
+) {
+  const includePersonal = sources?.includePersonal !== false;
+  const personal = includePersonal ? (sources?.personal ?? loadCourses()) : [];
+  for (const course of personal) {
+    const rating = course.entries?.[placeId]?.rating ?? 0;
+    if (rating > 0) return rating;
+  }
+  if (includePersonal) {
+    const stored = loadPlaceRatings()[placeId] ?? 0;
+    if (stored > 0) return stored;
+  }
+  for (const course of sources?.catalog ?? []) {
+    const rating = course.entries?.[placeId]?.rating ?? 0;
     if (rating > 0) return rating;
   }
   return 0;
@@ -264,6 +277,17 @@ export function togglePlaceSave(placeId: string) {
   const saved = loadSavedPlaces();
   const next = saved.includes(placeId) ? saved.filter((id) => id !== placeId) : [placeId, ...saved];
   writeJson(SAVED_PLACE_KEY, next);
+}
+
+export function publishPlaceSaves() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  return fetch('/api/places/saves', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ placeIds: loadSavedPlaces() }),
+  })
+    .then((response) => (response.ok ? (response.json() as Promise<{ counts?: Record<string, number> }>) : null))
+    .catch(() => null);
 }
 
 export function loadVisits() {
@@ -320,6 +344,21 @@ function writeBucket(email: string, bucket: ViewerBucket) {
   window.localStorage.setItem(bucketKey(email), JSON.stringify(bucket));
 }
 
+function readStoredBucket(email: string) {
+  const raw = window.localStorage.getItem(bucketKey(email));
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as ViewerBucket;
+  } catch {
+    return null;
+  }
+}
+
+function notifyViewerData() {
+  window.dispatchEvent(new Event(EVENT));
+  window.dispatchEvent(new Event(GENERAL_PLACES_EVENT));
+}
+
 function applyBucket(bucket: ViewerBucket | null) {
   const next = bucket ?? { courses: '[]', visits: '[]', saved: '[]', ratings: '{}', places: '[]' };
   const pairs: [string, string | null][] = [
@@ -338,28 +377,29 @@ function applyBucket(bucket: ViewerBucket | null) {
 export function bindViewerAccount(email: string) {
   if (typeof window === 'undefined' || !email) return;
   const owner = window.localStorage.getItem(OWNER_KEY) || '';
-  if (owner === email) return;
   const current = readBucket();
-  if (!owner && bucketHasData(current)) {
-    writeBucket(OPERATOR_EMAIL, current);
-    if (email === OPERATOR_EMAIL) {
-      window.localStorage.setItem(OWNER_KEY, email);
-      return;
+  const stored = readStoredBucket(email);
+  if (owner === email) {
+    if (!bucketHasData(current) && stored && bucketHasData(stored)) {
+      applyBucket(stored);
+      notifyViewerData();
     }
-  } else if (owner) {
-    writeBucket(owner, current);
+    return;
   }
-  const raw = window.localStorage.getItem(bucketKey(email));
-  let stored: ViewerBucket | null = null;
-  try {
-    stored = raw ? (JSON.parse(raw) as ViewerBucket) : null;
-  } catch {
-    stored = null;
+  if (owner) {
+    const previous = readStoredBucket(owner);
+    if (bucketHasData(current) || !previous || !bucketHasData(previous)) writeBucket(owner, current);
+  } else if (bucketHasData(current) && email !== OPERATOR_EMAIL) {
+    const operatorArchive = readStoredBucket(OPERATOR_EMAIL);
+    if (!operatorArchive || !bucketHasData(operatorArchive)) writeBucket(OPERATOR_EMAIL, current);
+  } else if (!owner && email === OPERATOR_EMAIL && bucketHasData(current)) {
+    window.localStorage.setItem(OWNER_KEY, email);
+    notifyViewerData();
+    return;
   }
   applyBucket(stored);
   window.localStorage.setItem(OWNER_KEY, email);
-  window.dispatchEvent(new Event(EVENT));
-  window.dispatchEvent(new Event(GENERAL_PLACES_EVENT));
+  notifyViewerData();
 }
 
 export function subscribeCourses(listener: () => void) {

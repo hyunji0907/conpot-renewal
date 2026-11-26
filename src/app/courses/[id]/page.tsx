@@ -53,9 +53,7 @@ export default function CourseDetailPage({ params }: PageProps) {
     return (
       <div className="px-4 pt-4">
         <button type="button" onClick={() => router.push('/courses')} className="mb-8 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a]" aria-label="뒤로">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
         </button>
         <p className="text-center text-lg font-bold">코스를 찾지 못했습니다.</p>
       </div>
@@ -77,9 +75,7 @@ export default function CourseDetailPage({ params }: PageProps) {
           className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a] shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
           aria-label="뒤로"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
         </button>
       </div>
 

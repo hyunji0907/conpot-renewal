@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
 import { courseLinkHref } from '@/components/course-link';
-import { Photo } from '@/components/photo';
+import { AddPhotoButton, Photo } from '@/components/photo';
 import { emptyOperatorCourse, emptyPlace, emptyStopNote, type Catalog, type OperatorCourse, type OperatorCourseStop, type OperatorStopNote, type Place } from '@/lib/catalog';
-import { placeKeywords, placeOf } from '@/lib/catalog-view';
+import { matchesQuery, placeKeywords, placeOf, placeThumbnail, isRegisteredPlace } from '@/lib/catalog-view';
 
 const DAYS = ['1일', '2일', '3일', '4일', '5일', '6일', '7일'];
 const DAY_HEIGHT = 40;
@@ -307,7 +307,7 @@ function EditStep({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-24">
         <p className="mt-1 text-xs font-bold text-[#464a4d]">대표 이미지 설정 (선택)</p>
         <button type="button" onClick={onCover} className="mt-2 block h-[92px] w-[158px] overflow-hidden rounded-xl bg-[#d9e2ea]">
-          {course.cover ? <img src={course.cover} alt="대표 이미지" className="h-full w-full object-cover" /> : <Photo seed="course-cover" alt="대표 이미지" />}
+          {course.cover ? <img src={course.cover} alt="대표 이미지" className="h-full w-full object-cover" /> : null}
         </button>
         <label className="mt-4 block text-xs font-bold text-[#464a4d]">
           코스명 입력
@@ -452,7 +452,7 @@ function DaysStep({
                       </svg>
                     </button>
                     <button type="button" aria-expanded={opened} onClick={() => onOpen(opened ? null : place.placeId)} className="min-w-0 flex-1 text-left">
-                      <span className="block text-base font-bold">{place.name}</span>
+                      <span className={`block text-base font-bold ${isRegisteredPlace(catalog, place.placeId) ? 'text-[#6f31f9]' : ''}`}>{place.name}</span>
                       <span className="block text-xs font-bold text-[#8b9399]">{place.address}</span>
                     </button>
                     <button type="button" onClick={() => onRemove(place.placeId)} className="text-lg font-bold leading-none text-[#c5c9cc]" aria-label={`${place.name} 삭제`}>
@@ -481,10 +481,7 @@ function DaysStep({
                             </button>
                           </div>
                         ))}
-                        <button type="button" onClick={() => onPhoto(place.placeId)} className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-xl bg-[#f2f8fc] text-[#a4adb2]">
-                          <span className="text-lg font-bold">＋</span>
-                          <span className="mt-1 text-[10px] font-bold">사진 추가</span>
-                        </button>
+                        <AddPhotoButton onClick={() => onPhoto(place.placeId)} />
                       </div>
                     </>
                   ) : null}
@@ -537,7 +534,7 @@ function PlacesStep({
   const places = catalog.places.filter((place) => {
     if (place.status !== 'active' && !course.stops.some((stop) => stop.placeId === place.id)) return false;
     if (!keyword) return true;
-    return [place.name, place.address, ...placeKeywords(catalog, place)].join(' ').toLowerCase().includes(keyword.toLowerCase());
+    return matchesQuery([place.name, place.address, ...placeKeywords(catalog, place)].join(' '), keyword);
   });
   const knownGoogleIds = new Set([...catalog.places, ...(course.places ?? [])].map((place) => place.googlePlaceId).filter(Boolean));
   const googleResults = keyword ? googlePlaces.filter((place) => !knownGoogleIds.has(place.placeId)) : [];
@@ -633,7 +630,7 @@ function PlacesStep({
                   return (
                     <article key={place.id} className="flex items-center gap-3">
                       <div className="h-[86px] w-[86px] shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
-                        <Photo seed={place.id} src={place.photos[0]?.url} alt={place.name} />
+                        <Photo seed={place.id} src={placeThumbnail(place)} alt={place.name} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-lg font-bold">{place.name}</p>

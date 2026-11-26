@@ -24,7 +24,7 @@ export function locateForVisit(lat: number, lng: number): Promise<VisitLocation>
       (position) => {
         const { latitude, longitude, accuracy } = position.coords;
         if (!Number.isFinite(accuracy) || accuracy > VISIT_MAX_ACCURACY_M) {
-          resolve({ ok: false, message: '위치 오차가 커요. 야외에서 다시 시도해 주세요.' });
+          resolve({ ok: false, message: '위치 오차가 커요. 가까운 곳에서 다시 시도해 주세요.' });
           return;
         }
         const distance = distanceMeters(lat, lng, latitude, longitude);

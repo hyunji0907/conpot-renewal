@@ -6,13 +6,12 @@ import { CourseRouteMap, routeForStops } from '@/components/google-map';
 import { CreateCourseLink } from '@/components/create-course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
 import { CourseRow, MapPin, Photo, PlacePhotoCard, ProgressRate } from '@/components/photo';
-import { courseVisits, loadCourses, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { courseVisits, loadCourses, loadVisits, placeRating, publishPlaceSaves, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { placesBySaveCount } from '@/lib/place-saves';
 import type { OperatorCourse } from '@/lib/catalog';
-import { contentOf, courseAuthor, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
+import { contentOf, courseAuthor, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useViewer } from '@/lib/use-viewer';
-
-const HERO_PHOTOS = ['home-hero-sea', 'home-hero-alley', 'home-hero-bridge', 'home-hero-night'];
 
 function PlaceStrip({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -66,12 +65,10 @@ function PlaceStrip({ children }: { children: React.ReactNode }) {
 }
 
 function photoSource(photo: string | undefined) {
-  if (!photo) return { seed: HERO_PHOTOS[0] };
-  if (photo.startsWith('data:') || photo.startsWith('http')) return { src: photo };
-  return { seed: photo };
+  if (photo && (photo.startsWith('data:') || photo.startsWith('http') || photo.startsWith('/'))) return { src: photo };
+  return {};
 }
 
-const MAGAZINE_PHOTOS = ['magazine-spring', 'magazine-conan', 'magazine-seoul'];
 const INSTAGRAM_MAGAZINE_URL = 'https://www.instagram.com/';
 const THUMB_PADDING = { top: 16, right: 16, bottom: 16, left: 16 };
 
@@ -91,10 +88,10 @@ function FeaturedCourse({ course, author, region, saved, visits, route }: { cour
           {author.name}
         </p>
         {saved ? <p className="mt-2 text-xs font-bold text-[#757b80]">저장한 코스</p> : null}
-        <Link href={saved ? `/courses/mine/${saved.id}` : `/courses/${course.id}`} className="mt-1 block text-lg font-bold">
+        <Link href={saved ? `/courses/mine/${saved.id}` : `/courses/${course.id}`} className="mt-2 block text-lg font-bold leading-[1.2]">
           {course.title}
         </Link>
-        <p className="mt-1 flex items-center gap-0.5 text-sm font-bold">
+        <p className="mt-2 flex items-center gap-0.5 text-sm font-bold">
           <MapPin />
           <span className="truncate">{region} ·</span>
           <span className="shrink-0 text-[#6f31f9]">총 {course.stops.length}곳</span>
@@ -121,7 +118,7 @@ export default function HomePage() {
     .filter((course) => !course.featured)
     .slice(0, 4);
   const routeFor = (stops: { placeId: string; day: number; order: number }[]) => routeForStops(stops, (placeId) => placeOf(catalog, placeId));
-  const heroPhotos = catalog?.home?.heroPhotos.length ? catalog.home.heroPhotos : HERO_PHOTOS;
+  const heroPhotos = catalog?.home?.heroPhotos ?? [];
   const magazineCards = catalog?.home?.magazineCards ?? [];
   const magazineProfileUrl = catalog?.home?.magazineProfileUrl || INSTAGRAM_MAGAZINE_URL;
   const [current, setCurrent] = useState(0);
@@ -129,6 +126,7 @@ export default function HomePage() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [savedCourses, setSavedCourses] = useState<MyCourse[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
+  const [saveCounts, setSaveCounts] = useState<Record<string, number>>({});
   const currentRef = useRef(0);
 
   useEffect(() => {
@@ -139,6 +137,27 @@ export default function HomePage() {
     load();
     return subscribeCourses(load);
   }, []);
+
+  useEffect(() => {
+    if (!viewer.ready) return;
+    let cancelled = false;
+    const apply = (body: { counts?: Record<string, number> } | null) => {
+      if (!cancelled) setSaveCounts(body?.counts ?? {});
+    };
+    if (viewer.signedIn) {
+      void publishPlaceSaves().then(apply);
+    } else {
+      fetch('/api/places/saves')
+        .then((response) => (response.ok ? (response.json() as Promise<{ counts?: Record<string, number> }>) : null))
+        .then(apply)
+        .catch(() => {
+          if (!cancelled) setSaveCounts({});
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [viewer.ready, viewer.signedIn]);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,6 +182,7 @@ export default function HomePage() {
   }, [heroPhotos.length]);
 
   useEffect(() => {
+    if (heroPhotos.length < 2) return;
     const slide = window.setInterval(() => {
       const prev = currentRef.current;
       const next = (prev + 1) % heroPhotos.length;
@@ -225,25 +245,31 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">지금 인기 있는 배경지</h2>
       <PlaceStrip>
-        {places.slice(0, 8).map((place, index) => {
-          const content = contentOf(catalog, place.featuredContentId);
-          return (
-            <PlacePhotoCard
-              key={place.id}
-              href={`/places/${place.id}`}
-              seed={place.id}
-              src={place.photos[0]?.url}
-              name={place.name}
-              region={regionOf(catalog, place.regionId)?.label}
-              tag={content ? `${content.title} 촬영지` : undefined}
-              saves="저장 0"
-              score="0.0"
-              rank={String(index + 1)}
-              tagAboveName
-              largeRank
-            />
-          );
-        })}
+        {placesBySaveCount(places, saveCounts)
+          .slice(0, 8)
+          .map(({ place, saves }, index) => {
+            const content = contentOf(catalog, place.featuredContentId);
+            return (
+              <PlacePhotoCard
+                key={place.id}
+                href={`/places/${place.id}`}
+                seed={place.id}
+                src={placeThumbnail(place)}
+                name={place.name}
+                region={regionOf(catalog, place.regionId)?.label}
+                tag={content ? `${content.title} 촬영지` : undefined}
+                saves={`저장 ${saves}`}
+                score={placeRating(place.id, {
+                  personal: savedCourses,
+                  includePersonal: signedIn === true,
+                  catalog: publicCourses(catalog),
+                }).toFixed(1)}
+                rank={String(index + 1)}
+                tagAboveName
+                largeRank
+              />
+            );
+          })}
       </PlaceStrip>
 
       {featured ? (
@@ -283,17 +309,11 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">콘팟 매거진 둘러보기</h2>
       <PlaceStrip>
-        {magazineCards.length
-          ? magazineCards.map((card, index) => (
-              <a key={`${card.url}-${index}`} href={card.url} target="_blank" rel="noopener noreferrer" className="w-[248px] shrink-0 self-start overflow-hidden rounded-[20px] bg-[#d9e2ea]">
-                <img src={card.image} alt="" className="block h-auto w-full" />
-              </a>
-            ))
-          : MAGAZINE_PHOTOS.map((seed) => (
-              <div key={seed} className="w-[248px] shrink-0 self-start overflow-hidden rounded-[20px] bg-[#d9e2ea]">
-                <img src={`https://picsum.photos/seed/${encodeURIComponent(seed)}/800/600`} alt="" className="block h-auto w-full" />
-              </div>
-            ))}
+        {magazineCards.map((card, index) => (
+          <a key={`${card.url}-${index}`} href={card.url} target="_blank" rel="noopener noreferrer" className="w-[248px] shrink-0 self-start overflow-hidden rounded-[20px] bg-[#d9e2ea]">
+            <img src={card.image} alt="" className="block h-auto w-full" />
+          </a>
+        ))}
       </PlaceStrip>
       <a
         href={magazineProfileUrl}

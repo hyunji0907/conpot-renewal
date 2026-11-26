@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LinkIcon, courseLinkHref } from '@/components/course-link';
-import { Photo } from '@/components/photo';
 import { createCourseId, getCourse, saveCourseMeta } from '@/lib/course-store';
 
 type PageProps = { params: Promise<{ id: string }> };
@@ -212,7 +211,7 @@ export default function CourseEditPage({ params }: PageProps) {
 
       <p className="mt-5 text-xs font-bold text-[#464a4d]">대표 이미지 설정 (선택)</p>
       <button type="button" onClick={() => coverRef.current?.click()} className="mt-2 block h-[92px] w-[158px] overflow-hidden rounded-xl bg-[#d9e2ea]">
-        {cover ? <img src={cover} alt="대표 이미지" className="h-full w-full object-cover" /> : <Photo seed="course-cover" alt="대표 이미지" />}
+        {cover ? <img src={cover} alt="대표 이미지" className="h-full w-full object-cover" /> : null}
       </button>
       <input
         ref={coverRef}

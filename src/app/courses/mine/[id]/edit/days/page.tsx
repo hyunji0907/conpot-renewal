@@ -4,8 +4,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
-import { emptyEntry, dropMissingStops, getCourse, placeRating, removeStop, reorderDay, setPlaceRating, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
-import { knownPlaceIds, placeOf } from '@/lib/catalog-view';
+import { AddPhotoButton } from '@/components/photo';
+import { emptyEntry, dropMissingStops, getCourse, placeRating, removeStop, reorderDay, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
+import { isRegisteredPlace, knownPlaceIds, placeOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useSheetHandoff } from '@/lib/sheet-motion';
 
@@ -344,7 +345,7 @@ export default function CourseDaysPage({ params }: PageProps) {
                       </svg>
                     </button>
                     <button type="button" aria-expanded={placeOpen} onClick={() => setOpenPlace(placeOpen ? null : place.placeId)} className="min-w-0 flex-1 text-left">
-                      <span className="block text-base font-bold text-[#17191a]">{place.name}</span>
+                      <span className={`block text-base font-bold ${isRegisteredPlace(catalog, place.placeId) ? 'text-[#6f31f9]' : 'text-[#17191a]'}`}>{place.name}</span>
                       <span className="block text-xs font-bold text-[#8b9399]">{place.address}</span>
                     </button>
                     <button type="button" onClick={() => removeStop(id, place.placeId)} className="text-lg font-bold leading-none text-[#c5c9cc]" aria-label={`${place.name} 삭제`}>
@@ -353,7 +354,10 @@ export default function CourseDaysPage({ params }: PageProps) {
                   </div>
                   {placeOpen ? (
                     <>
-                      <Stars value={placeRating(place.placeId)} onChange={(rating) => setPlaceRating(place.placeId, rating)} />
+                      <Stars
+                        value={entry.rating || placeRating(place.placeId, { includePersonal: true })}
+                        onChange={(rating) => patchEntry(place.placeId, { rating })}
+                      />
                       <p className="mt-4 text-sm font-bold">설명 추가</p>
                       <input
                         value={entry.description}
@@ -377,20 +381,12 @@ export default function CourseDaysPage({ params }: PageProps) {
                             </button>
                           </div>
                         ))}
-                        <button
-                          type="button"
+                        <AddPhotoButton
                           onClick={() => {
                             photoTarget.current = place.placeId;
                             fileRef.current?.click();
                           }}
-                          className="flex h-24 w-24 flex-col items-center justify-center rounded-xl bg-[#f2f8fc] text-[#a4adb2]"
-                        >
-                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M4 8h3l1.5-2h7L17 8h3v11H4V8Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-                            <circle cx="12" cy="13" r="3" stroke="currentColor" strokeWidth="1.6" />
-                          </svg>
-                          <span className="mt-1 text-[10px] font-bold">사진 추가</span>
-                        </button>
+                        />
                       </div>
                     </>
                   ) : null}

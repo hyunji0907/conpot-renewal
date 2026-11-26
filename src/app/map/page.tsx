@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleMapView, routeForStops } from '@/components/google-map';
 import { CourseRow, MapPin, Photo } from '@/components/photo';
-import { courseAuthor, courseUpdatedLabel, placeOf, publicCourses, regionOf } from '@/lib/catalog-view';
+import { courseAuthor, courseUpdatedLabel, matchesQuery, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
+import { placeRating } from '@/lib/course-store';
 import { useCatalog } from '@/lib/use-catalog';
 import { useViewer } from '@/lib/use-viewer';
 
@@ -23,12 +24,9 @@ export default function MapPage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const { catalog } = useCatalog();
   const matchedContents = useMemo(() => {
-    const keyword = submitted.trim().toLowerCase();
+    const keyword = submitted.trim();
     if (!catalog || !keyword) return [];
-    return catalog.contents.filter((content) => {
-      const names = [content.title, ...content.aliases].join(' ').toLowerCase();
-      return names.includes(keyword);
-    });
+    return catalog.contents.filter((content) => [content.title, ...content.aliases].some((name) => matchesQuery(name, keyword)));
   }, [catalog, submitted]);
   const matchedPlaces = useMemo(() => {
     if (!catalog || matchedContents.length === 0) return [];
@@ -114,9 +112,7 @@ export default function MapPage() {
         <div className="flex items-center gap-1">
           {matched ? (
             <button type="button" onClick={clearSearch} className="flex h-10 w-7 shrink-0 items-center justify-center text-[#17191a]" aria-label="뒤로">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
             </button>
           ) : null}
           <form
@@ -231,7 +227,7 @@ export default function MapPage() {
               {places.map((place) => (
                 <Link key={place.id} href={`/places/${place.id}`} className="flex items-center gap-3">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
-                    <Photo seed={place.id} src={place.photos[0]?.url} alt={place.name} />
+                    <Photo seed={place.id} src={placeThumbnail(place)} alt={place.name} />
                   </div>
                   <div className="min-w-0">
                     <p className="flex items-center gap-0.5 text-sm font-bold text-[#464a4d]">
@@ -240,7 +236,14 @@ export default function MapPage() {
                     </p>
                     <p className="truncate text-base font-bold">{place.name}</p>
                     <p className="text-sm font-bold leading-none text-[#464a4d]">
-                      저장 0 <span className="text-xs text-[#757b80]">★ 0.0</span>
+                      저장 0{' '}
+                      <span className="text-xs text-[#757b80]">
+                        ★{' '}
+                        {placeRating(place.id, {
+                          includePersonal: viewer.signedIn,
+                          catalog: publicCourses(catalog),
+                        }).toFixed(1)}
+                      </span>
                     </p>
                   </div>
                 </Link>

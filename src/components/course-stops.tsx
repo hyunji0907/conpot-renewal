@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CourseRouteMap, routeForStops } from '@/components/google-map';
 import { Photo } from '@/components/photo';
-import { placeOf } from '@/lib/catalog-view';
+import { isRegisteredPlace, placeOf } from '@/lib/catalog-view';
 import type { Catalog } from '@/lib/catalog';
 import type { PlaceVisit } from '@/lib/course-store';
 
@@ -64,18 +64,20 @@ export function CourseItinerary({
                   const photos = note?.photos ?? [];
                   const rating = note?.rating ?? 0;
                   const tips = note?.tips ?? [];
+                  const registered = isRegisteredPlace(catalog, place.id);
                   const visit = visits.find((item) => item.placeId === stop.placeId);
+                  const nameClass = `min-w-0 flex-1 text-base font-bold ${registered ? 'text-[#6f31f9]' : ''}`;
                   return (
                     <article key={stop.placeId} className="flex gap-3">
                       <span className="w-4 pt-0.5 text-lg font-bold">{index + 1}</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           {linkable.has(place.id) ? (
-                            <Link href={`/places/${place.id}`} className="min-w-0 flex-1 text-base font-bold">
+                            <Link href={`/places/${place.id}`} className={nameClass}>
                               {place.name}
                             </Link>
                           ) : (
-                            <p className="min-w-0 flex-1 text-base font-bold">{place.name}</p>
+                            <p className={nameClass}>{place.name}</p>
                           )}
                           {visit ? <span className="shrink-0 rounded-md bg-[#22c55e] px-2 py-1 text-[11px] font-bold text-white">{visit.date} 방문</span> : null}
                         </div>

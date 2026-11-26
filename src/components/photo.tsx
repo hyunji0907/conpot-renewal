@@ -24,10 +24,21 @@ export function PlayIcon() {
   );
 }
 
-export function Photo({ seed = '', src, alt = '', className = '' }: { seed?: string; src?: string; alt?: string; className?: string }) {
-  const url = src || (seed ? `https://picsum.photos/seed/${encodeURIComponent(seed)}/800/600` : '');
-  if (!url) return null;
-  return <img alt={alt} src={url} className={`block h-full w-full object-cover ${className}`} />;
+export function AddPhotoButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-xl bg-[#f2f8fc] text-[#a4adb2]">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 8h3l1.5-2h7L17 8h3v11H4V8Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="12" cy="13" r="3" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+      <span className="mt-1 text-[10px] font-bold">사진 추가</span>
+    </button>
+  );
+}
+
+export function Photo({ src, alt = '', className = '' }: { seed?: string; src?: string; alt?: string; className?: string }) {
+  if (!src) return null;
+  return <img alt={alt} src={src} className={`block h-full w-full object-cover ${className}`} />;
 }
 
 export function PlacePhotoCard({
@@ -72,7 +83,7 @@ export function PlacePhotoCard({
         {tag && !tagAboveName ? <span className="absolute bottom-2 left-2 rounded bg-[#6f31f9] px-1 text-[10px] font-bold text-white">{tag}</span> : null}
       </div>
       {tag && tagAboveName ? (
-        <span className="mt-2 inline-block max-w-full rounded bg-[#6f31f9] px-1 py-0.5 text-[10px] font-bold leading-tight text-white">{tag}</span>
+        <span className="mt-2 inline-block max-w-full rounded bg-[#6f31f9] px-1 py-0.5 text-[10px] font-normal leading-tight text-white">{tag}</span>
       ) : null}
       <div className={`flex flex-col gap-1 ${tag && tagAboveName ? 'mt-1' : 'mt-2'}`}>
         <p className="truncate text-base font-bold leading-none">{name}</p>

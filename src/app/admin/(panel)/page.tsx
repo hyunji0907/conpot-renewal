@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { rememberGooglePlace } from '@/components/place-editor';
 import type { Catalog } from '@/lib/catalog';
+import { matchesQuery } from '@/lib/catalog-view';
 
 type GooglePlace = { placeId: string; name: string; address: string };
 
@@ -34,7 +35,7 @@ export default function AdminPlacesPage() {
       if (!keyword) return true;
       const region = catalog.regions.find((item) => item.id === place.regionId)?.label ?? '';
       const titles = place.contentIds.map((id) => catalog.contents.find((content) => content.id === id)?.title ?? '').join(' ');
-      return [place.name, place.address, region, titles].join(' ').includes(keyword);
+      return matchesQuery([place.name, place.address, region, titles].join(' '), keyword);
     });
   }, [catalog, keyword]);
   const knownGoogleIds = new Set((catalog?.places ?? []).map((place) => place.googlePlaceId).filter(Boolean));

@@ -28,10 +28,10 @@ function CourseCard({ title, region, count, href, author, image, progress, route
           {author}
         </p>
         {kind ? <p className={`mt-2 text-xs font-bold ${kind === 'saved' ? 'text-[#757b80]' : 'text-[#6f31f9]'}`}>{kind === 'saved' ? '저장한 코스' : '내가 만든 코스'}</p> : null}
-        <Link href={href} className="mt-1 block text-lg font-bold">
+        <Link href={href} className="mt-2 block text-lg font-bold leading-[1.2]">
           {title}
         </Link>
-        <p className="mt-1 flex items-center gap-0.5 text-sm font-bold">
+        <p className="mt-2 flex items-center gap-0.5 text-sm font-bold">
           <MapPin />
           <span className="truncate">{region} ·</span>
           <span className="shrink-0 text-[#6f31f9]">{count}</span>
@@ -98,7 +98,7 @@ function CoursesBody() {
           <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="1.7" />
           <path d="M15.4 15.4 20.2 20.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
         </svg>
-        작품명으로 검색
+        코스명 검색
       </div>
       <button type="button" className="mt-3 inline-flex h-9 items-center gap-1 rounded-full border border-[#e8eef2] px-3 text-sm font-bold text-[#464a4d]">
         국가, 지역 선택
@@ -110,10 +110,10 @@ function CoursesBody() {
       {mine && !viewer.ready ? <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">코스를 불러오는 중...</p> : null}
 
       {mine && viewer.ready && !viewer.signedIn ? (
-        <section className="mt-10 text-center">
+        <section className="fixed top-0 bottom-14 left-1/2 z-10 flex w-full max-w-[360px] -translate-x-1/2 flex-col items-center justify-center px-4 text-center">
           <p className="text-lg font-bold">로그인하면 내 코스를 볼 수 있어요.</p>
           <p className="mt-2 text-sm font-bold text-[#464a4d]">저장한 코스와 직접 만든 코스는 로그인한 뒤에 열려요.</p>
-          <Link href="/login?callbackUrl=%2Fcourses%3Ftab%3Dmine" className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+          <Link href="/login?callbackUrl=%2Fcourses%3Ftab%3Dmine" className="mt-4 flex h-10 w-full items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
             로그인
           </Link>
         </section>

@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Photo, PlacePhotoCard } from '@/components/photo';
+import { Photo, PlacePhotoCard, CourseRow } from '@/components/photo';
 import { CreateCourseLink } from '@/components/create-course-link';
-import { bindViewerAccount, loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
+import { routeForStops } from '@/components/google-map';
+import { bindViewerAccount, courseVisits, loadCourses, loadSavedPlaces, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import { displayName, loadProfile, OPERATOR_EMAIL, publishOperatorProfile, saveProfile, type UserProfile } from '@/lib/profile-store';
-import { contentOf, placeOf, regionOf } from '@/lib/catalog-view';
+import { contentOf, courseOf, placeOf, placeThumbnail, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { logout } from '@/app/my/logout';
 
@@ -96,6 +97,7 @@ export default function MyPage() {
   const { catalog } = useCatalog();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
+  const [courses, setCourses] = useState<MyCourse[]>([]);
   const [account, setAccount] = useState<Account | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile>({ nickname: '', photo: '' });
@@ -110,6 +112,7 @@ export default function MyPage() {
     const applyLocal = () => {
       setSavedIds(loadSavedPlaces());
       setVisits(loadVisits());
+      setCourses(loadCourses());
     };
     fetch('/api/auth/session')
       .then((response) => (response.ok ? response.json() : null))
@@ -121,6 +124,7 @@ export default function MyPage() {
           setProfile({ nickname: '', photo: '' });
           setSavedIds([]);
           setVisits([]);
+          setCourses([]);
           setSessionReady(true);
           return;
         }
@@ -138,6 +142,7 @@ export default function MyPage() {
         setAccount(null);
         setSavedIds([]);
         setVisits([]);
+        setCourses([]);
         setSessionReady(true);
       });
     const unsubscribe = subscribeCourses(() => {
@@ -159,6 +164,12 @@ export default function MyPage() {
     return place ? [{ place, date: visit.date }] : [];
   });
 
+  const finished = courses.filter((course) => {
+    if (course.stops.length === 0) return false;
+    const done = new Set(courseVisits(course, visits).map((visit) => visit.placeId));
+    return course.stops.every((stop) => done.has(stop.placeId));
+  });
+
   const nickname = displayName(account, profile.nickname);
   const photo = profile.photo || account?.image || '';
 
@@ -175,7 +186,7 @@ export default function MyPage() {
 
   if (!account) {
     return (
-      <div className="mx-auto flex w-full flex-col items-center px-4 pb-28 pt-16 text-center">
+      <div className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full flex-col items-center justify-center px-4 text-center">
         <img src="/conpot-logo.png" alt="콘팟" className="h-16 w-16 rounded-2xl object-cover" />
         <p className="mt-4 text-lg font-bold">로그인하고 내 기록을 확인하세요</p>
         <p className="mt-2 text-sm font-bold leading-5 text-[#464a4d]">
@@ -266,7 +277,7 @@ export default function MyPage() {
               key={place.id}
               href={`/places/${place.id}`}
               seed={place.id}
-              src={place.photos[0]?.url}
+              src={placeThumbnail(place)}
               name={place.name}
               region={regionOf(catalog, place.regionId)?.label}
               tag={contentOf(catalog, place.featuredContentId)?.title}
@@ -277,36 +288,63 @@ export default function MyPage() {
       ) : (
         <p className="px-4 pt-3 text-sm font-bold text-[#8b9399]">저장한 장소가 없어요.</p>
       )}
-      <div className="px-4">
-        <CreateCourseLink className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
-          나만의 코스 만들기
-        </CreateCourseLink>
-      </div>
-      {visited.length > 0 ? (
-        <>
-          <SectionHeading>방문 인증 완료</SectionHeading>
-          <PlaceStrip>
-            {visited.map(({ place, date }) => (
-              <PlacePhotoCard
-                key={place.id}
-                href={`/places/${place.id}`}
-                seed={place.id}
-                src={place.photos[0]?.url}
-                name={place.name}
-                region={regionOf(catalog, place.regionId)?.label}
-                tag={contentOf(catalog, place.featuredContentId) ? `${contentOf(catalog, place.featuredContentId)?.title} 촬영지` : undefined}
-                badge={`${date} 방문`}
-                tagAboveName
-              />
-            ))}
-          </PlaceStrip>
-        </>
+      {saved.length > 0 ? (
+        <div className="px-4">
+          <CreateCourseLink className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+            나만의 코스 만들기
+          </CreateCourseLink>
+        </div>
       ) : null}
-      <form action={logout} className="px-4 pt-10">
-        <button type="submit" className="flex h-12 w-full items-center justify-center rounded-xl border border-[#e8eef2] text-base font-bold text-[#464a4d]">
-          로그아웃
-        </button>
-      </form>
+      <SectionHeading>방문 인증 완료</SectionHeading>
+      {visited.length > 0 ? (
+        <PlaceStrip>
+          {visited.map(({ place, date }) => (
+            <PlacePhotoCard
+              key={place.id}
+              href={`/places/${place.id}`}
+              seed={place.id}
+              src={placeThumbnail(place)}
+              name={place.name}
+              region={regionOf(catalog, place.regionId)?.label}
+              tag={contentOf(catalog, place.featuredContentId) ? `${contentOf(catalog, place.featuredContentId)?.title} 촬영지` : undefined}
+              badge={`${date} 방문`}
+              tagAboveName
+            />
+          ))}
+        </PlaceStrip>
+      ) : (
+        <p className="px-4 pt-3 text-sm font-bold text-[#8b9399]">방문 인증한 장소가 없어요.</p>
+      )}
+      <SectionHeading>완주한 코스</SectionHeading>
+      {finished.length > 0 ? (
+        <div className="mt-3 flex flex-col gap-4 px-4">
+          {finished.map((course) => {
+            const source = course.sourceId ? courseOf(catalog, course.sourceId) : null;
+            return (
+              <CourseRow
+                key={course.id}
+                href={`/courses/mine/${course.id}`}
+                title={course.title || '제목 없는 코스'}
+                author={source?.author || nickname}
+                cover={course.cover || source?.cover}
+                route={routeForStops(course.stops, (placeId) => placeOf(catalog, placeId))}
+              />
+            );
+          })}
+        </div>
+      ) : null}
+      <div className="px-4 pt-10">
+        {account.email === OPERATOR_EMAIL ? (
+          <Link href="/admin" className="mb-3 flex h-12 w-full items-center justify-center rounded-xl border border-[#6f31f9] text-base font-bold text-[#6f31f9]">
+            관리자 화면
+          </Link>
+        ) : null}
+        <form action={logout}>
+          <button type="submit" className="flex h-12 w-full items-center justify-center rounded-xl border border-[#e8eef2] text-base font-bold text-[#464a4d]">
+            로그아웃
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

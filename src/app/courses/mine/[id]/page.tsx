@@ -83,9 +83,7 @@ export default function MyCoursePage({ params }: PageProps) {
     return (
       <div className="px-4 pt-4 text-center">
         <button type="button" onClick={() => router.push('/courses?tab=mine')} className="mb-8 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a]" aria-label="뒤로">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
         </button>
         <p className="text-lg font-bold">저장된 코스가 없어요.</p>
         <Link href={`/courses/mine/${id}/edit`} className="mt-4 inline-flex h-10 items-center rounded-lg bg-[#6f31f9] px-4 text-sm font-bold text-white">
@@ -115,9 +113,7 @@ export default function MyCoursePage({ params }: PageProps) {
           className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a] shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
           aria-label="뒤로"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
         </button>
         <CoursePhotoReel photos={photos} label={course.title || '내 코스'} />
       </div>
