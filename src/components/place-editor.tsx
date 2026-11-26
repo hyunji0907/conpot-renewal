@@ -83,7 +83,7 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
         });
       });
     });
-  }, [ready, place?.id]);
+  }, [ready, place]);
 
   if (error && !ready) return <p className="text-sm font-bold text-[#d92d20]">{error}</p>;
   if (!ready || !place || !catalog) {
