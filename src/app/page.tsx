@@ -7,8 +7,6 @@ import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-
 import { SaveCourseButton } from '@/components/save-course-button';
 import { CourseRow, MapPin, Photo, PlacePhotoCard, ProgressRate } from '@/components/photo';
 import { courseVisits, loadCourses, loadVisits, placeRating, publishPlaceSaves, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
-import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
-import { placesBySaveCount } from '@/lib/place-saves';
 import type { OperatorCourse } from '@/lib/catalog';
 import { contentOf, courseAuthor, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
@@ -127,7 +125,6 @@ export default function HomePage() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [savedCourses, setSavedCourses] = useState<MyCourse[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
-  const saveCounts = usePlaceSaveCounts();
   const currentRef = useRef(0);
 
   useEffect(() => {
@@ -230,9 +227,10 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">지금 인기 있는 배경지</h2>
       <PlaceStrip>
-        {placesBySaveCount(places, saveCounts)
+        {places
+          .filter((place) => placeThumbnail(place))
           .slice(0, 8)
-          .map(({ place, saves }, index) => {
+          .map((place, index) => {
             const content = contentOf(catalog, place.featuredContentId);
             return (
               <PlacePhotoCard
@@ -243,7 +241,7 @@ export default function HomePage() {
                 name={place.name}
                 region={regionOf(catalog, place.regionId)?.label}
                 tag={content ? `${content.title} 촬영지` : undefined}
-                saves={`저장 ${saves}`}
+                saves="저장 0"
                 score={placeRating(place.id, {
                   personal: savedCourses,
                   includePersonal: signedIn === true,
