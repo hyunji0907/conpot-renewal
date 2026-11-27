@@ -289,7 +289,7 @@ function notesFor(stops: OperatorCourseStop[], entries: Record<string, OperatorS
         return [
           placeId,
           {
-            rating: Math.max(0, Math.min(5, Math.round(base.rating) || 0)),
+            rating: Math.max(0, Math.min(5, Math.round((Number(base.rating) || 0) * 2) / 2)),
             description: base.description.trim(),
             tips: base.tips.map((tip) => tip.trim()).filter(Boolean),
             photos: base.photos.map((photo) => photo.trim()).filter(Boolean),

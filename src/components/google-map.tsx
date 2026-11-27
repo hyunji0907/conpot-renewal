@@ -56,6 +56,7 @@ type GoogleNamespace = {
       zoom: number;
       minZoom?: number;
       disableDefaultUI: boolean;
+      zoomControl?: boolean;
       clickableIcons: boolean;
       gestureHandling: string;
     }) => GoogleMapInstance;
@@ -166,17 +167,17 @@ function keepMapFilled(map: GoogleMapInstance, element: HTMLElement) {
 
 function pinIcon(selected: boolean, name = ''): PinIcon {
   const maps = window.google?.maps;
-  const scale = 1.35;
+  const scale = 0.8;
   const textWidth = name.length * 12;
-  const labelX = 18.6 + (6 + textWidth / 2) / scale;
+  const labelX = 10 + (6 + textWidth / 2) / scale;
   return {
-    path: 'M12 22.2s6.6-6.1 6.6-11.1a6.6 6.6 0 1 0-13.2 0c0 5 6.6 11.1 6.6 11.1Z',
+    path: 'M0 0C-2.2-16.5-11-19-11-28a11 11 0 1 1 22 0c0 9-8.8 11.5-11 28z',
     fillColor: selected ? '#6f31f9' : '#17191a',
     fillOpacity: 1,
     strokeWeight: 0,
     scale,
-    anchor: maps ? new maps.Point(12, 22) : {},
-    labelOrigin: maps ? new maps.Point(labelX, 11) : {},
+    anchor: maps ? new maps.Point(0, 0) : {},
+    labelOrigin: maps ? new maps.Point(labelX, -28) : {},
   };
 }
 
@@ -402,6 +403,7 @@ export function CourseRouteMap({
           zoom: 7,
           minZoom: zoomThatFills(element),
           disableDefaultUI: true,
+          zoomControl: interactive,
           clickableIcons: false,
           gestureHandling: interactive ? 'greedy' : 'none',
         });

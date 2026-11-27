@@ -36,11 +36,17 @@ export function CoursePhotoReel({ photos, label }: { photos: string[]; label: st
     <>
       <div
         ref={ref}
-        className="scrollbar-none absolute inset-0 flex snap-x snap-mandatory touch-none overflow-x-auto"
+        className="scrollbar-none absolute inset-0 flex snap-x snap-mandatory touch-pan-x overflow-x-auto overscroll-x-contain"
         onScroll={sync}
         onPointerDown={(event) => {
+          if (event.pointerType !== 'mouse' || event.button !== 0) return;
           const el = ref.current;
           if (!el) return;
+          try {
+            el.setPointerCapture(event.pointerId);
+          } catch {
+            // The pointer can already be gone; dragging still follows the move events.
+          }
           drag.current = { id: event.pointerId, startX: event.clientX, scrollLeft: el.scrollLeft };
         }}
         onPointerMove={(event) => {
@@ -61,8 +67,8 @@ export function CoursePhotoReel({ photos, label }: { photos: string[]; label: st
         }}
       >
         {photos.map((photo, photoIndex) => (
-          <div key={photoIndex} className="h-full w-full shrink-0 snap-center">
-            <Photo src={photo} alt={label} />
+          <div key={photoIndex} className="h-full w-full shrink-0 snap-center touch-pan-x">
+            <Photo src={photo} alt={label} className="pointer-events-none select-none" />
           </div>
         ))}
       </div>

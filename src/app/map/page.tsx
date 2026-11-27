@@ -8,6 +8,7 @@ import { CourseRow, MapPin, Photo } from '@/components/photo';
 import { courseAuthor, courseUpdatedLabel, matchesQuery, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
 import { placeRating } from '@/lib/course-store';
 import { useCatalog } from '@/lib/use-catalog';
+import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
 import { useViewer } from '@/lib/use-viewer';
 
 export default function MapPage() {
@@ -15,6 +16,7 @@ export default function MapPage() {
   const viewer = useViewer();
   const containerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ id: number; startY: number; startHeight: number } | null>(null);
   const [sheetHeight, setSheetHeight] = useState<number | null>(null);
   const [query, setQuery] = useState('');
@@ -23,6 +25,7 @@ export default function MapPage() {
   const [regionFilter, setRegionFilter] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const { catalog } = useCatalog();
+  const saveCounts = usePlaceSaveCounts();
   const matchedContents = useMemo(() => {
     const keyword = submitted.trim();
     if (!catalog || !keyword) return [];
@@ -62,6 +65,19 @@ export default function MapPage() {
   useEffect(() => {
     setSelectedMarker(placeKey ? placeKey.split('|')[0] : null);
   }, [placeKey]);
+
+  const orderedPlaces = [...places];
+  if (selectedMarker) {
+    const selectedIndex = orderedPlaces.findIndex((place) => place.id === selectedMarker);
+    if (selectedIndex > 0) {
+      const [selected] = orderedPlaces.splice(selectedIndex, 1);
+      orderedPlaces.unshift(selected);
+    }
+  }
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [selectedMarker]);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -221,11 +237,11 @@ export default function MapPage() {
             )}
           </h1>
         </div>
-        <div className="scrollbar-none mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+        <div ref={listRef} className="scrollbar-none mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           {!catalog && submitted ? null : matched ? (
             <div className="flex flex-col gap-3">
-              {places.map((place) => (
-                <Link key={place.id} href={`/places/${place.id}`} className="flex items-center gap-3">
+              {orderedPlaces.map((place) => (
+                <Link key={place.id} href={`/places/${place.id}`} data-place-id={place.id} className="flex items-center gap-3">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
                     <Photo seed={place.id} src={placeThumbnail(place)} alt={place.name} />
                   </div>
@@ -236,7 +252,7 @@ export default function MapPage() {
                     </p>
                     <p className="truncate text-base font-bold">{place.name}</p>
                     <p className="text-sm font-bold leading-none text-[#464a4d]">
-                      저장 0{' '}
+                      저장 {saveCounts[place.id] ?? 0}{' '}
                       <span className="text-xs text-[#757b80]">
                         ★{' '}
                         {placeRating(place.id, {

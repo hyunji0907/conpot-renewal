@@ -45,7 +45,7 @@ export function CourseItinerary({
         ))}
       </div>
       <div className="relative mt-4 h-44 overflow-hidden bg-[#d9e2ea]">
-        <CourseRouteMap days={routeForStops(routeStops, (placeId) => placeOf(catalog, placeId))} padding={MAP_PADDING} markerScale={8} />
+        <CourseRouteMap days={routeForStops(routeStops, (placeId) => placeOf(catalog, placeId))} interactive padding={MAP_PADDING} markerScale={8} />
       </div>
       <div className="flex flex-col gap-8 px-4 pb-4 pt-4">
         {visibleDays.map((day) => {
@@ -66,7 +66,7 @@ export function CourseItinerary({
                   const tips = note?.tips ?? [];
                   const registered = isRegisteredPlace(catalog, place.id);
                   const visit = visits.find((item) => item.placeId === stop.placeId);
-                  const nameClass = `min-w-0 flex-1 text-base font-bold ${registered ? 'text-[#6f31f9]' : ''}`;
+                  const nameClass = `min-w-0 flex-1 text-base font-bold text-[#17191a] ${registered ? 'underline decoration-[rgba(111,49,249,0.35)] [text-decoration-thickness:0.55em] [text-underline-offset:-0.22em] [text-decoration-skip-ink:none]' : ''}`;
                   return (
                     <article key={stop.placeId} className="flex gap-3">
                       <span className="w-4 pt-0.5 text-lg font-bold">{index + 1}</span>
@@ -82,7 +82,19 @@ export function CourseItinerary({
                           {visit ? <span className="shrink-0 rounded-md bg-[#22c55e] px-2 py-1 text-[11px] font-bold text-white">{visit.date} 방문</span> : null}
                         </div>
                         <p className="text-xs font-bold text-[#8b9399]">{place.address}</p>
-                        {rating > 0 ? <p className="mt-1 text-sm font-bold text-[#6f31f9]">{'★'.repeat(rating)}{'☆'.repeat(5 - rating)}</p> : null}
+                        {rating > 0 ? (
+                          <p className="mt-1 flex text-sm font-bold text-[#6f31f9]" aria-label={`별점 ${rating}점`}>
+                            {Array.from({ length: 5 }, (_, index) => {
+                              const fill = Math.min(1, Math.max(0, rating - index));
+                              return (
+                                <span key={index} className="relative inline-block">
+                                  <span className="text-[#d9c8ff]">★</span>
+                                  <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>★</span>
+                                </span>
+                              );
+                            })}
+                          </p>
+                        ) : null}
                         {photos.length > 0 ? (
                           <div className="mt-3 grid grid-cols-3 gap-2">
                             {photos.slice(0, 3).map((photo) => (

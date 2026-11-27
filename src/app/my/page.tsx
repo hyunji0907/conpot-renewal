@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Photo, PlacePhotoCard, CourseRow } from '@/components/photo';
-import { CreateCourseLink } from '@/components/create-course-link';
+import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
 import { routeForStops } from '@/components/google-map';
 import { bindViewerAccount, courseVisits, loadCourses, loadSavedPlaces, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import { displayName, loadProfile, OPERATOR_EMAIL, publishOperatorProfile, saveProfile, type UserProfile } from '@/lib/profile-store';
 import { contentOf, courseOf, placeOf, placeThumbnail, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
+import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
 import { logout } from '@/app/my/logout';
 import { compressImage } from '@/lib/compress-image';
 
@@ -72,6 +73,7 @@ function PlaceStrip({ children }: { children: React.ReactNode }) {
 
 export default function MyPage() {
   const { catalog } = useCatalog();
+  const saveCounts = usePlaceSaveCounts();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
   const [courses, setCourses] = useState<MyCourse[]>([]);
@@ -258,6 +260,7 @@ export default function MyPage() {
               name={place.name}
               region={regionOf(catalog, place.regionId)?.label}
               tag={contentOf(catalog, place.featuredContentId)?.title}
+              saves={`저장 ${saveCounts[place.id] ?? 0}`}
               tagAboveName
             />
           ))}
@@ -267,8 +270,8 @@ export default function MyPage() {
       )}
       {saved.length > 0 ? (
         <div className="px-4">
-          <CreateCourseLink className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
-            나만의 코스 만들기
+          <CreateCourseLink className="mt-4 flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#6f31f9] text-base font-bold text-white">
+            <CreateCourseLabel />
           </CreateCourseLink>
         </div>
       ) : null}

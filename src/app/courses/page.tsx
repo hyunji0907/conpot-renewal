@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { CourseRouteMap, routeForStops } from '@/components/google-map';
-import { CreateCourseLink } from '@/components/create-course-link';
+import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
 import { courseVisits, dropMissingStops, isSavedCourse, loadCourses, loadVisits, repairSavedCopy, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
@@ -37,7 +37,7 @@ function CourseCard({ title, region, count, href, author, image, progress, route
           <span className="shrink-0 text-[#6f31f9]">{count}</span>
         </p>
         {progress === undefined && save ? (
-          <SaveCourseButton course={save} className="mt-3 ml-auto flex w-fit rounded-lg px-3 py-2 text-sm font-bold" />
+          <SaveCourseButton course={save} className="mt-1 ml-auto flex h-11 w-fit items-center rounded-lg px-4 text-base font-bold" />
         ) : progress === undefined ? null : (
           <div className="mt-3">
             <ProgressRate rate={progress} />
@@ -65,6 +65,7 @@ function CoursesBody() {
   const routeFor = (stops: { placeId: string; day: number; order: number }[]) => routeForStops(stops, (placeId) => placeOf(catalog, placeId));
   const [saved, setSaved] = useState<MyCourse[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
+  const created = viewer.signedIn ? saved.filter((course) => !isSavedCourse(course)) : [];
 
   useEffect(() => {
     const load = () => {
@@ -113,7 +114,7 @@ function CoursesBody() {
         <section className="fixed inset-x-0 top-0 bottom-[calc(3.5rem-var(--keyboard-cover))] z-10 flex w-full flex-col items-center justify-center px-4 text-center md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
           <p className="text-lg font-bold">로그인하면 내 코스를 볼 수 있어요.</p>
           <p className="mt-2 text-sm font-bold text-[#464a4d]">저장한 코스와 직접 만든 코스는 로그인한 뒤에 열려요.</p>
-          <Link href="/login?callbackUrl=%2Fcourses%3Ftab%3Dmine" className="mt-4 flex h-10 w-full items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
+          <Link href="/login?callbackUrl=%2Fcourses%3Ftab%3Dmine" className="mt-4 flex h-12 w-full items-center justify-center rounded-lg bg-[#6f31f9] text-base font-bold text-white">
             로그인
           </Link>
         </section>
@@ -123,8 +124,8 @@ function CoursesBody() {
         <section className="mt-10 text-center">
           <p className="text-lg font-bold">아직 담은 코스가 없어요.</p>
           <p className="mt-2 text-sm font-bold text-[#464a4d]">나만의 성지순례 지도를 제작해보세요.</p>
-          <CreateCourseLink className="mt-4 flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
-            나만의 코스 만들기
+          <CreateCourseLink className="mt-4 flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#6f31f9] text-base font-bold text-white">
+            <CreateCourseLabel />
           </CreateCourseLink>
         </section>
       ) : null}
@@ -153,8 +154,8 @@ function CoursesBody() {
               />
             );
           })}
-          <CreateCourseLink className="flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
-            나만의 코스 만들기
+          <CreateCourseLink className="flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#6f31f9] text-base font-bold text-white">
+            <CreateCourseLabel />
           </CreateCourseLink>
         </div>
       ) : null}
@@ -187,10 +188,30 @@ function CoursesBody() {
 
       {mine ? null : !catalog ? (
         <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">코스를 불러오는 중...</p>
-      ) : published.length === 0 ? (
+      ) : published.length === 0 && created.length === 0 ? (
         <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">아직 공개된 코스가 없어요.</p>
       ) : (
         <div className="mt-4 flex flex-col gap-4">
+          {created.map((course) => {
+            const visited = course.stops.filter((stop) => courseVisits(course, visits).some((visit) => visit.placeId === stop.placeId)).length;
+            const progress = course.stops.length ? Math.round((visited / course.stops.length) * 100) : 0;
+            const region = dominantRegion(catalog, course.stops);
+            return (
+              <CourseCard
+                key={course.id}
+                title={course.title || '제목 없는 코스'}
+                region={region || '장소 없음'}
+                count={`총 ${course.stops.length}곳`}
+                href={`/courses/mine/${course.id}`}
+                author={viewer.name}
+                image={viewer.image}
+                progress={progress}
+                cover={course.cover}
+                route={routeFor(course.stops)}
+                kind="created"
+              />
+            );
+          })}
           {published.map((course) => {
             const summary = courseSummary(catalog, course);
             const author = courseAuthor(catalog, course.author, viewer);

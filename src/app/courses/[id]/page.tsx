@@ -95,7 +95,7 @@ export default function CourseDetailPage({ params }: PageProps) {
         <h1 className="mt-1 text-xl font-bold">{course.title}</h1>
         {course.subtitle ? <p className="mt-1 text-sm font-bold text-[#464a4d]">{course.subtitle}</p> : null}
         {content ? <p className="mt-1 text-sm font-bold text-[#6f31f9]">{content.title}</p> : null}
-        {course.intro ? <p className="mt-2 text-sm font-bold text-[#464a4d]">{course.intro}</p> : null}
+        {course.intro ? <p className="mt-4 text-sm font-bold text-[#464a4d]">{course.intro}</p> : null}
         {course.links.map((link) => (
           <CourseLinkChip key={link} link={link} />
         ))}

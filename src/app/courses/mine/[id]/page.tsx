@@ -136,7 +136,7 @@ export default function MyCoursePage({ params }: PageProps) {
         <div className="mt-3">
           <ProgressRate rate={progress} />
         </div>
-        {course.intro ? <p className="mt-2 text-sm font-bold text-[#464a4d]">{course.intro}</p> : null}
+        {course.intro ? <p className="mt-4 text-sm font-bold text-[#464a4d]">{course.intro}</p> : null}
         {course.links.map((link) => (
           <CourseLinkChip key={link} link={link} />
         ))}

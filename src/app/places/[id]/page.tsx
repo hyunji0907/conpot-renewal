@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { GoogleMapView, routeForStops } from '@/components/google-map';
 import { CourseRow, Photo, PlayIcon } from '@/components/photo';
 import { formatVisitDate, isPlaceSaved, markVisit, placeRating, publishPlaceSaves, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
+import { notePlaceSaveChange } from '@/lib/place-save-counts';
+import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
 import { OPERATOR_EMAIL } from '@/lib/profile-store';
 import { locateForVisit } from '@/lib/visit-geo';
 import { contentLabel, contentOf, courseAuthor, courseUpdatedLabel, formatMeters, placeOf, publicCourses, transitLabel } from '@/lib/catalog-view';
@@ -87,6 +89,7 @@ export default function PlacePage({ params }: PageProps) {
   const [visitPending, setVisitPending] = useState(false);
   const signedIn = useSignedIn();
   const [saved, setSaved] = useState(false);
+  const saveCounts = usePlaceSaveCounts();
   const [rating, setRating] = useState(0);
   const [autoTransit, setAutoTransit] = useState<AutoTransit[] | null>(null);
 
@@ -147,8 +150,16 @@ export default function PlacePage({ params }: PageProps) {
   const savePlace = async () => {
     if (!place) return;
     if (!(await ensureSignedIn())) return;
+    const wasSaved = isPlaceSaved(place.id);
     togglePlaceSave(place.id);
-    void publishPlaceSaves();
+    setSaved(!wasSaved);
+    notePlaceSaveChange(place.id, !wasSaved);
+    const body = await publishPlaceSaves();
+    if (!body?.counts) {
+      togglePlaceSave(place.id);
+      setSaved(wasSaved);
+      notePlaceSaveChange(place.id, wasSaved);
+    }
   };
 
   const openVisit = async () => {
@@ -255,17 +266,21 @@ export default function PlacePage({ params }: PageProps) {
           </div>
         ) : null}
       </div>
-      {place.videos.length > 0 ? (
+      {(place.videos ?? []).some((video) => video.url || video.thumbnail) ? (
         <VideoStrip>
-          {place.videos.map((video) => (
-            <a key={video.url || video.label} href={video.url || undefined} target="_blank" rel="noopener noreferrer" className="w-[126px] shrink-0">
-              <div className="relative aspect-video overflow-hidden rounded-lg bg-[#d9e2ea]">
-                <Photo seed={video.label} src={video.thumbnail || (youtubeId(video.url) ? youtubeThumbnail(youtubeId(video.url)) : undefined)} alt={video.label} />
-                <PlayIcon />
-              </div>
-              <p className="mt-1 line-clamp-2 text-xs font-normal text-[#17191a]">{video.label}</p>
-            </a>
-          ))}
+          {place.videos.map((video) => {
+            const thumb = video.thumbnail || (youtubeId(video.url) ? youtubeThumbnail(youtubeId(video.url)) : '');
+            if (!video.url && !thumb) return null;
+            return (
+              <a key={video.url || video.label} href={video.url || undefined} target="_blank" rel="noopener noreferrer" className="w-[126px] shrink-0">
+                <div className="relative aspect-video overflow-hidden rounded-lg bg-[#d9e2ea]">
+                  <Photo seed={video.label || video.url} src={thumb || undefined} alt={video.label} />
+                  <PlayIcon />
+                </div>
+                <p className="mt-1 line-clamp-2 text-xs font-normal text-[#17191a]">{video.label || '관련 영상'}</p>
+              </a>
+            );
+          })}
         </VideoStrip>
       ) : null}
       <div className="mt-4 grid grid-cols-3 border-y border-[#e8eef2] py-3 text-center text-sm font-bold">
@@ -273,7 +288,7 @@ export default function PlacePage({ params }: PageProps) {
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 20.2s-6.8-4.2-6.8-8.7a3.9 3.9 0 0 1 6.8-2.6 3.9 3.9 0 0 1 6.8 2.6c0 4.5-6.8 8.7-6.8 8.7Z" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
           </svg>
-          저장
+          저장 {saveCounts[place.id] ?? 0}
         </button>
         <button type="button" aria-pressed={Boolean(visitDate)} disabled={visitPending} onClick={openVisit} className={`flex flex-col items-center gap-1 border-x border-[#e8eef2] disabled:opacity-60 ${visitDate ? 'text-[#6f31f9]' : 'text-[#464a4d]'}`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">

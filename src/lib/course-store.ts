@@ -1,4 +1,5 @@
 import { GENERAL_PLACES_EVENT } from '@/lib/general-places';
+import { applyPlaceSaveRead, beginPlaceSaveWrite, finishPlaceSaveWrite, placeSaveEpoch } from '@/lib/place-save-counts';
 import { OPERATOR_EMAIL } from '@/lib/profile-store';
 
 export type CourseStop = { placeId: string; day: number; order: number };
@@ -281,12 +282,29 @@ export function togglePlaceSave(placeId: string) {
 
 export function publishPlaceSaves() {
   if (typeof window === 'undefined') return Promise.resolve(null);
+  const ticket = beginPlaceSaveWrite();
   return fetch('/api/places/saves', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ placeIds: loadSavedPlaces() }),
   })
     .then((response) => (response.ok ? (response.json() as Promise<{ counts?: Record<string, number> }>) : null))
+    .then((body) => {
+      finishPlaceSaveWrite(body?.counts, ticket);
+      return body;
+    })
+    .catch(() => null);
+}
+
+export function loadPlaceSaveCounts() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  const seen = placeSaveEpoch();
+  return fetch('/api/places/saves')
+    .then((response) => (response.ok ? (response.json() as Promise<{ counts?: Record<string, number> }>) : null))
+    .then((body) => {
+      applyPlaceSaveRead(body?.counts, seen);
+      return body;
+    })
     .catch(() => null);
 }
 

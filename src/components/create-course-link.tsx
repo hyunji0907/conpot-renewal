@@ -31,6 +31,22 @@ export function useSignedIn() {
   return signedIn;
 }
 
+export function CreateCourseLabel() {
+  return (
+    <>
+      <span
+        aria-hidden
+        className="h-5 w-5 shrink-0 bg-white"
+        style={{
+          WebkitMask: 'url(/nav/route-fill.png) center / contain no-repeat',
+          mask: 'url(/nav/route-fill.png) center / contain no-repeat',
+        }}
+      />
+      나만의 코스 만들기
+    </>
+  );
+}
+
 export function CreateCourseLink({ className, children }: { className?: string; children: React.ReactNode }) {
   const signedIn = useSignedIn();
   return (

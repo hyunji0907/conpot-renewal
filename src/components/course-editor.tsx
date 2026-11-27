@@ -12,7 +12,6 @@ import { compressImage } from '@/lib/compress-image';
 
 const DAYS = ['1일', '2일', '3일', '4일', '5일', '6일', '7일'];
 const DAY_HEIGHT = 40;
-const TIP_OPTIONS = ['사람 없음', '오전 추천'];
 const field = 'mt-1 h-10 w-full rounded-xl border border-[#e8eef2] px-3 text-base font-bold outline-none placeholder:text-[#a4adb2]';
 
 type Step = 'edit' | 'days' | 'places';
@@ -453,7 +452,7 @@ function DaysStep({
                       </svg>
                     </button>
                     <button type="button" aria-expanded={opened} onClick={() => onOpen(opened ? null : place.placeId)} className="min-w-0 flex-1 text-left">
-                      <span className={`block text-base font-bold ${isRegisteredPlace(catalog, place.placeId) ? 'text-[#6f31f9]' : ''}`}>{place.name}</span>
+                      <span className={`block text-base font-bold text-[#17191a] ${isRegisteredPlace(catalog, place.placeId) ? 'underline decoration-[rgba(111,49,249,0.35)] [text-decoration-thickness:0.55em] [text-underline-offset:-0.22em] [text-decoration-skip-ink:none]' : ''}`}>{place.name}</span>
                       <span className="block text-xs font-bold text-[#8b9399]">{place.address}</span>
                     </button>
                     <button type="button" onClick={() => onRemove(place.placeId)} className="text-lg font-bold leading-none text-[#c5c9cc]" aria-label={`${place.name} 삭제`}>
@@ -755,23 +754,42 @@ function ReferenceLinks({ links, onChange }: { links: string[]; onChange: (links
   );
 }
 
+const STAR_PATH = 'm12 2.6 2.55 5.9 6.4.62-4.82 4.2 1.45 6.3L12 16.6 6.42 19.62l1.45-6.3L3.05 9.12l6.4-.62L12 2.6Z';
+
 function Stars({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
   return (
     <p className="mt-3 flex gap-1 text-[#6f31f9]" aria-label={`별점 ${value}점`}>
-      {Array.from({ length: 5 }, (_, index) => (
-        <button key={index} type="button" aria-label={`${index + 1}점`} onClick={() => onChange(index + 1 === value ? 0 : index + 1)}>
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m12 2.6 2.55 5.9 6.4.62-4.82 4.2 1.45 6.3L12 16.6 6.42 19.62l1.45-6.3L3.05 9.12l6.4-.62L12 2.6Z" fill={index < value ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-          </svg>
-        </button>
-      ))}
+      {Array.from({ length: 5 }, (_, index) => {
+        const fill = Math.min(1, Math.max(0, value - index));
+        return (
+          <button
+            key={index}
+            type="button"
+            aria-label={`${index + 1}점`}
+            className="relative h-[22px] w-[22px]"
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              const next = index + (event.clientX - rect.left < rect.width / 2 ? 0.5 : 1);
+              onChange(next === value ? 0 : next);
+            }}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none">
+              <path d={STAR_PATH} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            </svg>
+            <span className="pointer-events-none absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none">
+                <path d={STAR_PATH} fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </button>
+        );
+      })}
     </p>
   );
 }
 
 function VisitTips({ tips, onToggle, onAdd }: { tips: string[]; onToggle: (tip: string) => void; onAdd: (tip: string) => void }) {
   const [draft, setDraft] = useState('');
-  const unselected = TIP_OPTIONS.filter((tip) => !tips.includes(tip));
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <input
@@ -791,11 +809,6 @@ function VisitTips({ tips, onToggle, onAdd }: { tips: string[]; onToggle: (tip: 
       />
       {tips.map((tip) => (
         <button key={tip} type="button" aria-pressed onClick={() => onToggle(tip)} className="h-8 rounded-full bg-[#6f31f9] px-3 text-xs font-bold text-white">
-          {tip}
-        </button>
-      ))}
-      {unselected.map((tip) => (
-        <button key={tip} type="button" aria-pressed={false} onClick={() => onToggle(tip)} className="h-8 rounded-full border border-[#e6e8ea] bg-white px-3 text-xs font-bold text-[#757b80]">
           {tip}
         </button>
       ))}

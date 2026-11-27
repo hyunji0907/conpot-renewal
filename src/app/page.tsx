@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { CourseRouteMap, routeForStops } from '@/components/google-map';
-import { CreateCourseLink } from '@/components/create-course-link';
+import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
 import { CourseRow, MapPin, Photo, PlacePhotoCard, ProgressRate } from '@/components/photo';
 import { courseVisits, loadCourses, loadVisits, placeRating, publishPlaceSaves, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
 import { placesBySaveCount } from '@/lib/place-saves';
 import type { OperatorCourse } from '@/lib/catalog';
 import { contentOf, courseAuthor, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
@@ -101,7 +102,7 @@ function FeaturedCourse({ course, author, region, saved, visits, route }: { cour
             <ProgressRate rate={progress} />
           </div>
         ) : (
-          <SaveCourseButton course={course} className="mt-3 ml-auto flex w-fit rounded-lg px-3 py-2 text-sm font-bold" />
+          <SaveCourseButton course={course} className="mt-1 ml-auto flex h-11 w-fit items-center rounded-lg px-4 text-base font-bold" />
         )}
       </div>
     </article>
@@ -126,7 +127,7 @@ export default function HomePage() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [savedCourses, setSavedCourses] = useState<MyCourse[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
-  const [saveCounts, setSaveCounts] = useState<Record<string, number>>({});
+  const saveCounts = usePlaceSaveCounts();
   const currentRef = useRef(0);
 
   useEffect(() => {
@@ -139,24 +140,8 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (!viewer.ready) return;
-    let cancelled = false;
-    const apply = (body: { counts?: Record<string, number> } | null) => {
-      if (!cancelled) setSaveCounts(body?.counts ?? {});
-    };
-    if (viewer.signedIn) {
-      void publishPlaceSaves().then(apply);
-    } else {
-      fetch('/api/places/saves')
-        .then((response) => (response.ok ? (response.json() as Promise<{ counts?: Record<string, number> }>) : null))
-        .then(apply)
-        .catch(() => {
-          if (!cancelled) setSaveCounts({});
-        });
-    }
-    return () => {
-      cancelled = true;
-    };
+    if (!viewer.ready || !viewer.signedIn) return;
+    void publishPlaceSaves();
   }, [viewer.ready, viewer.signedIn]);
 
   useEffect(() => {
@@ -210,7 +195,7 @@ export default function HomePage() {
         ) : null}
       </div>
 
-      <section className="relative mx-4 mt-3 h-[362px] overflow-hidden rounded-[20px] bg-[#d9e2ea]">
+      <section className="relative mx-4 mt-3 h-[378px] overflow-hidden rounded-[20px] bg-[#d9e2ea]">
         <div className="absolute inset-0 overflow-hidden">
           {outgoing !== null ? (
             <div key={`out-${outgoing}`} className="absolute inset-0 animate-hero-out">
@@ -232,9 +217,9 @@ export default function HomePage() {
           </CreateCourseLink>
           <Link
             href="/map"
-            className="mt-3 flex h-10 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-medium text-[#b0b7bc]"
+            className="mt-3 flex h-14 items-center gap-1.5 rounded-xl bg-white px-3 text-base font-medium text-[#b0b7bc]"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
               <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="1.7" />
               <path d="M15.4 15.4 20.2 20.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
             </svg>
@@ -302,8 +287,8 @@ export default function HomePage() {
           );
         })}
         {catalog && !featured && suggested.length === 0 ? <p className="text-sm font-bold text-[#8b9399]">아직 공개된 코스가 없어요.</p> : null}
-        <CreateCourseLink className="flex h-10 items-center justify-center rounded-lg bg-[#6f31f9] text-sm font-bold text-white">
-          나만의 코스 만들기
+        <CreateCourseLink className="flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#6f31f9] text-base font-bold text-white">
+          <CreateCourseLabel />
         </CreateCourseLink>
       </div>
 
