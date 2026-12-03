@@ -160,8 +160,10 @@ export default function AdminPlacesPage() {
                 </div>
               ))}
             </div>
+          ) : searching ? (
+            <div className="mt-3 h-16 rounded-xl bg-[#e4e7ea]" aria-hidden="true" />
           ) : (
-            {searching ? <div className="mt-3 h-16 rounded-xl bg-[#e4e7ea]" aria-hidden="true" /> : <p className="mt-3 text-sm font-bold text-[#8b9399]">{searchError ? null : '해당하는 일반 장소가 없습니다.'}</p>}
+            <p className="mt-3 text-sm font-bold text-[#8b9399]">{searchError ? null : '해당하는 일반 장소가 없습니다.'}</p>
           )}
         </section>
       ) : null}
