@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GoogleMapView, routeForStops } from '@/components/google-map';
 import { CourseRow, Photo, PlayIcon } from '@/components/photo';
+import { PlaceDetailSkeleton } from '@/components/skeleton';
 import { formatVisitDate, isPlaceSaved, markVisit, placeRating, publishPlaceSaves, subscribeCourses, togglePlaceSave, visitFor } from '@/lib/course-store';
 import { notePlaceSaveChange } from '@/lib/place-save-counts';
 import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
@@ -218,7 +219,7 @@ export default function PlacePage({ params }: PageProps) {
     };
   }, [visitOpen]);
 
-  if (!catalog) return <p className="px-4 pt-6 text-sm font-bold text-[#757b80]">불러오는 중...</p>;
+  if (!catalog) return <PlaceDetailSkeleton />;
   if (!place) return <p className="px-4 pt-6 text-sm font-bold">장소를 찾지 못했습니다.</p>;
 
   const photos = place.photos.map((photo) => photo.url);

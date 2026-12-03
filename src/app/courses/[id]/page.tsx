@@ -7,6 +7,7 @@ import { CourseItinerary } from '@/components/course-stops';
 import { CourseLinkChip } from '@/components/course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
 import { MapPin, Photo } from '@/components/photo';
+import { CourseDetailSkeleton } from '@/components/skeleton';
 import { contentOf, courseAuthor, courseOf, courseSummary } from '@/lib/catalog-view';
 import { loadCourses, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
 import { useCatalog } from '@/lib/use-catalog';
@@ -42,11 +43,12 @@ export default function CourseDetailPage({ params }: PageProps) {
   }, [viewer.signedIn, savedCopyId]);
 
   if (!viewer.ready || savedCopyId) {
-    return <div className="p-4 text-sm font-bold text-[#464a4d]">코스를 불러오는 중...</div>;
+    return <CourseDetailSkeleton />;
   }
 
   if (!catalog) {
-    return <div className="p-4 text-sm font-bold text-[#464a4d]">{error || '코스를 불러오는 중...'}</div>;
+    if (error) return <div className="p-4 text-sm font-bold text-[#464a4d]">{error}</div>;
+    return <CourseDetailSkeleton />;
   }
 
   if (!course) {

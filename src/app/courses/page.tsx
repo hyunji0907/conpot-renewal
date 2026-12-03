@@ -7,6 +7,7 @@ import { CourseRouteMap, routeForStops } from '@/components/google-map';
 import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
+import { CourseCardSkeleton } from '@/components/skeleton';
 import { courseVisits, dropMissingStops, isSavedCourse, loadCourses, loadVisits, repairSavedCopy, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import { courseAuthor, courseOf, courseSummary, dominantRegion, knownPlaceIds, placeOf, publicCourses } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
@@ -108,7 +109,13 @@ function CoursesBody() {
         </svg>
       </button>
 
-      {mine && !viewer.ready ? <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">코스를 불러오는 중...</p> : null}
+      {mine && !viewer.ready ? (
+        <div className="mt-4 flex flex-col gap-4">
+          <CourseCardSkeleton />
+          <CourseCardSkeleton />
+          <CourseCardSkeleton />
+        </div>
+      ) : null}
 
       {mine && viewer.ready && !viewer.signedIn ? (
         <section className="fixed inset-x-0 top-0 bottom-[calc(3.5rem-var(--keyboard-cover))] z-10 flex w-full flex-col items-center justify-center px-4 text-center md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
@@ -187,7 +194,11 @@ function CoursesBody() {
       ) : null}
 
       {mine ? null : !catalog ? (
-        <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">코스를 불러오는 중...</p>
+        <div className="mt-4 flex flex-col gap-4">
+          <CourseCardSkeleton />
+          <CourseCardSkeleton />
+          <CourseCardSkeleton />
+        </div>
       ) : published.length === 0 && created.length === 0 ? (
         <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">아직 공개된 코스가 없어요.</p>
       ) : (
@@ -241,7 +252,18 @@ function CoursesBody() {
 
 export default function CoursesPage() {
   return (
-    <Suspense fallback={<div className="p-4">코스를 불러오는 중...</div>}>
+    <Suspense
+      fallback={
+        <div className="px-4 pb-8 pt-3">
+          <div className="h-10 rounded-[9px] bg-[#e4e7ea]" />
+          <div className="mt-3 h-10 rounded-xl bg-[#e4e7ea]" />
+          <div className="mt-4 flex flex-col gap-4">
+            <CourseCardSkeleton />
+            <CourseCardSkeleton />
+          </div>
+        </div>
+      }
+    >
       <CoursesBody />
     </Suspense>
   );

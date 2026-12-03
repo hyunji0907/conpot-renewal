@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
 import { courseLinkHref } from '@/components/course-link';
 import { AddPhotoButton, Photo } from '@/components/photo';
+import { EditorSkeleton } from '@/components/skeleton';
 import { emptyOperatorCourse, emptyPlace, emptyStopNote, type Catalog, type OperatorCourse, type OperatorCourseStop, type OperatorStopNote, type Place } from '@/lib/catalog';
 import { matchesQuery, placeKeywords, placeOf, placeThumbnail, isRegisteredPlace } from '@/lib/catalog-view';
 import { compressImage } from '@/lib/compress-image';
@@ -87,7 +88,7 @@ export function CourseEditor({ courseId }: { courseId: string }) {
   if (error && !ready) return <p className="text-sm font-bold text-[#d92d20]">{error}</p>;
   if (!ready || !course || !catalog) {
     if (ready && !course) return <p className="text-sm font-bold">코스를 찾지 못했습니다.</p>;
-    return <p className="text-sm font-bold text-[#757b80]">불러오는 중...</p>;
+    return <EditorSkeleton />;
   }
 
   const patch = (partial: Partial<OperatorCourse>) => setCourse({ ...course, ...partial });
@@ -341,7 +342,7 @@ function EditStep({
         </div>
       </div>
       <div className="shrink-0 px-4 pb-4">
-        <button type="button" onClick={onNext} disabled={pending} className="flex h-12 w-full items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white disabled:opacity-60">
+        <button type="button" onClick={onNext} disabled={pending} className="flex h-12 w-full items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white transition-colors active:bg-[#5319c8] disabled:opacity-60">
           다음 단계로 가기
         </button>
       </div>
@@ -490,7 +491,7 @@ function DaysStep({
             })}
           </div>
           <div className="shrink-0 px-4 pb-4">
-            <button type="button" onClick={onAdd} className="flex h-12 w-full items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white">
+            <button type="button" onClick={onAdd} className="flex h-12 w-full items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white transition-colors active:bg-[#5319c8]">
               장소 추가
             </button>
           </div>

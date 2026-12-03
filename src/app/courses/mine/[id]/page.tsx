@@ -7,6 +7,7 @@ import { CoursePhotoReel, courseGallery } from '@/components/course-cover';
 import { CourseItinerary } from '@/components/course-stops';
 import { CourseLinkChip } from '@/components/course-link';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
+import { CourseDetailSkeleton } from '@/components/skeleton';
 import { courseVisits, deleteCourse, dropMissingStops, getCourse, isSavedCourse, loadCourses, loadVisits, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import { courseAuthor, courseOf, dominantRegion, knownPlaceIds, placeOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
@@ -77,7 +78,7 @@ export default function MyCoursePage({ params }: PageProps) {
     dropMissingStops(id, knownPlaceIds(catalog));
   }, [catalog, id]);
 
-  if (!ready || !viewer.ready || !viewer.signedIn) return <div className="p-4 text-sm font-bold text-[#464a4d]">코스를 불러오는 중...</div>;
+  if (!ready || !viewer.ready || !viewer.signedIn) return <CourseDetailSkeleton />;
 
   if (!course) {
     return (

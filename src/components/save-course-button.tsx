@@ -56,7 +56,7 @@ export function SaveCourseButton({
       type="button"
       aria-pressed={visibleSaved}
       disabled={visibleSaved}
-      className={`${className ?? ''} ${visibleSaved ? 'border border-[#6f31f9] bg-white text-[#6f31f9]' : 'bg-[#6f31f9] text-white'} disabled:cursor-default`}
+      className={`${className ?? ''} ${visibleSaved ? 'border border-[#6f31f9] bg-white text-[#6f31f9]' : 'bg-[#6f31f9] text-white transition-colors active:bg-[#5319c8]'} disabled:cursor-default`}
       onClick={async (event) => {
         event.preventDefault();
         event.stopPropagation();

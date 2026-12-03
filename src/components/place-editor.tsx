@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PlayIcon } from '@/components/photo';
+import { EditorSkeleton } from '@/components/skeleton';
 import { ReorderHandle, reorderList, useReorderDrag } from '@/components/reorder-handle';
 import { TRANSIT_KINDS, emptyPlace, type Catalog, type Place, type PlaceTransit } from '@/lib/catalog';
 import { clearVisit, markVisit, subscribeCourses, visitFor } from '@/lib/course-store';
@@ -88,7 +89,7 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
   if (error && !ready) return <p className="text-sm font-bold text-[#d92d20]">{error}</p>;
   if (!ready || !place || !catalog) {
     if (ready && !place) return <p className="text-sm font-bold">장소를 찾지 못했습니다.</p>;
-    return <p className="text-sm font-bold text-[#757b80]">불러오는 중...</p>;
+    return <EditorSkeleton />;
   }
 
   const patch = (partial: Partial<Place>) => setPlace({ ...place, ...partial });

@@ -155,13 +155,13 @@ export default function AdminPlacesPage() {
                     <p className="text-xs font-bold text-[#8b9399]">{place.address}</p>
                   </div>
                   <button type="button" disabled={addingId !== null} onClick={() => addGooglePlace(place)} className="rounded-lg bg-[#f5f1ff] px-3 py-2 text-sm font-bold text-[#6f31f9] disabled:text-[#a4adb2]">
-                    {addingId === place.placeId ? '불러오는 중' : '추가'}
+                    {addingId === place.placeId ? <span className="inline-block h-4 w-8 rounded bg-[#e4e7ea]" aria-hidden="true" /> : '추가'}
                   </button>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="mt-3 text-sm font-bold text-[#8b9399]">{searching ? '검색 중...' : searchError ? null : '해당하는 일반 장소가 없습니다.'}</p>
+            {searching ? <div className="mt-3 h-16 rounded-xl bg-[#e4e7ea]" aria-hidden="true" /> : <p className="mt-3 text-sm font-bold text-[#8b9399]">{searchError ? null : '해당하는 일반 장소가 없습니다.'}</p>}
           )}
         </section>
       ) : null}

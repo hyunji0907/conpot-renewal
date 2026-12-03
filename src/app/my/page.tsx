@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Photo, PlacePhotoCard, CourseRow } from '@/components/photo';
+import { PlaceCardSkeleton, ProfileSkeleton } from '@/components/skeleton';
 import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
 import { routeForStops } from '@/components/google-map';
 import { bindViewerAccount, courseVisits, loadCourses, loadSavedPlaces, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
@@ -161,7 +162,7 @@ export default function MyPage() {
     setEditingName(false);
   };
 
-  if (!sessionReady) return <div className="p-4 text-sm font-bold text-[#464a4d]">계정을 확인하는 중...</div>;
+  if (!sessionReady) return <ProfileSkeleton />;
 
   if (!account) {
     return (
@@ -249,7 +250,13 @@ export default function MyPage() {
           </div>
       </div>
       <SectionHeading>저장한 장소</SectionHeading>
-      {saved.length > 0 ? (
+      {!catalog && savedIds.length > 0 ? (
+        <PlaceStrip>
+          {savedIds.slice(0, 4).map((id) => (
+            <PlaceCardSkeleton key={id} />
+          ))}
+        </PlaceStrip>
+      ) : saved.length > 0 ? (
         <PlaceStrip>
           {saved.map((place) => (
             <PlacePhotoCard
@@ -276,7 +283,13 @@ export default function MyPage() {
         </div>
       ) : null}
       <SectionHeading>방문 인증 완료</SectionHeading>
-      {visited.length > 0 ? (
+      {!catalog && visits.length > 0 ? (
+        <PlaceStrip>
+          {visits.slice(0, 4).map((visit) => (
+            <PlaceCardSkeleton key={visit.placeId} />
+          ))}
+        </PlaceStrip>
+      ) : visited.length > 0 ? (
         <PlaceStrip>
           {visited.map(({ place, date }) => (
             <PlacePhotoCard

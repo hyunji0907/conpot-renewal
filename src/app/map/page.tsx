@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleMapView, routeForStops } from '@/components/google-map';
 import { CourseRow, MapPin, Photo } from '@/components/photo';
+import { CourseRowSkeleton, PlaceListSkeleton } from '@/components/skeleton';
 import { courseAuthor, courseUpdatedLabel, matchesQuery, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
 import { placeRating } from '@/lib/course-store';
 import { useCatalog } from '@/lib/use-catalog';
@@ -222,9 +223,11 @@ export default function MapPage() {
           >
             <span className="h-1 w-10 rounded-full bg-[#d9d9d9]" />
           </div>
-          <h1 className="text-lg font-bold">
+        </div>
+        <div ref={listRef} className="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+          <h1 className="mb-3 text-lg font-bold">
             {!catalog && submitted ? (
-              '배경지를 불러오는 중...'
+              <span className="inline-block h-6 w-40 rounded bg-[#e4e7ea]" aria-hidden="true" />
             ) : matched ? (
               <>
                 <span className="text-[#6f31f9]">{resultTitle}</span>
@@ -236,9 +239,15 @@ export default function MapPage() {
               '요즘 뜨는 콘텐츠 성지순례 코스'
             )}
           </h1>
-        </div>
-        <div ref={listRef} className="scrollbar-none mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-          {!catalog && submitted ? null : matched ? (
+          {!catalog ? (
+            submitted ? <PlaceListSkeleton /> : (
+              <div className="flex flex-col gap-3">
+                <CourseRowSkeleton />
+                <CourseRowSkeleton />
+                <CourseRowSkeleton />
+              </div>
+            )
+          ) : matched ? (
             <div className="flex flex-col gap-3">
               {orderedPlaces.map((place) => (
                 <Link key={place.id} href={`/places/${place.id}`} data-place-id={place.id} className="flex items-center gap-3">

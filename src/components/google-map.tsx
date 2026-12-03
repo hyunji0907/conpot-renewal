@@ -93,7 +93,19 @@ let mapsPromise: Promise<void> | null = null;
 let mapsBlocked = false;
 let mapErrorFilterReady = false;
 const mapBlockListeners = new Set<() => void>();
-const MAP_LIMIT_ERROR = '오늘 지도 호출 한도를 모두 사용했습니다. 내일 다시 열리거나, 결제 계정의 지도 키로 바꾸면 바로 열립니다.';
+const MAP_NOTICE = ['이 웹사이트의 소유자이신가요', 'Do you own this website'];
+
+function dismissGoogleMapNotice(root: ParentNode = document.body) {
+  root.querySelectorAll?.('.gm-err-container').forEach((node) => node.remove());
+  const links = [...(root.querySelectorAll?.('a') ?? [])];
+  if (root instanceof HTMLAnchorElement) links.unshift(root);
+  for (const link of links) {
+    if (!MAP_NOTICE.some((phrase) => (link.textContent || '').includes(phrase))) continue;
+    const box = link.closest('div');
+    if (!box || box.querySelector('canvas, input')) continue;
+    if (box.clientHeight < 240) box.remove();
+  }
+}
 
 function rememberMapsBlocked() {
   mapsBlocked = true;
@@ -112,10 +124,20 @@ function installMapErrorFilter() {
     const text = args.map((item) => (typeof item === 'string' ? item : item instanceof Error ? item.message : '')).join(' ');
     if (text.includes('Maps Demo Key limit reached') || text.includes('OverQuotaMapError') || text.includes('Google Maps JavaScript API error')) {
       rememberMapsBlocked();
+      dismissGoogleMapNotice();
       return;
     }
     original(...args);
   };
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      record.addedNodes.forEach((node) => {
+        if (node instanceof HTMLElement) dismissGoogleMapNotice(node);
+      });
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  dismissGoogleMapNotice();
 }
 
 function watchMapLimit(onBlocked: () => void) {
@@ -126,7 +148,7 @@ function watchMapLimit(onBlocked: () => void) {
 }
 
 function loadMaps(key: string) {
-  if (mapsAreBlocked()) return Promise.reject(new Error(MAP_LIMIT_ERROR));
+  if (mapsAreBlocked()) return Promise.resolve();
   if (window.google?.maps?.Map) return Promise.resolve();
   if (!mapsPromise) {
     mapsPromise = new Promise((resolve, reject) => {
@@ -211,12 +233,13 @@ export function GoogleMapView({
     }
     let cancelled = false;
     const stopWatch = watchMapLimit(() => {
-      if (!cancelled) setError(MAP_LIMIT_ERROR);
+      if (!cancelled) dismissGoogleMapNotice();
     });
     const previousAuthFailure = window.gm_authFailure;
     let releaseFill = () => {};
     window.gm_authFailure = () => {
-      if (!cancelled) setError(mapsAreBlocked() ? MAP_LIMIT_ERROR : '구글 지도 키 제한 때문에 지도를 열지 못했습니다. 리퍼러에 localhost:3000 이 있는지 확인해 주세요.');
+      rememberMapsBlocked();
+      dismissGoogleMapNotice();
     };
     loadMaps(apiKey)
       .then(() => {
@@ -387,12 +410,13 @@ export function CourseRouteMap({
     }
     let cancelled = false;
     const stopWatch = watchMapLimit(() => {
-      if (!cancelled) setError(MAP_LIMIT_ERROR);
+      if (!cancelled) dismissGoogleMapNotice();
     });
     const previousAuthFailure = window.gm_authFailure;
     let releaseFill = () => {};
     window.gm_authFailure = () => {
-      if (!cancelled) setError(mapsAreBlocked() ? MAP_LIMIT_ERROR : '구글 지도 키 제한 때문에 지도를 열지 못했습니다. 리퍼러에 localhost:3000 이 있는지 확인해 주세요.');
+      rememberMapsBlocked();
+      dismissGoogleMapNotice();
     };
     loadMaps(apiKey)
       .then(() => {

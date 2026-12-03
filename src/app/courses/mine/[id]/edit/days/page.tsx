@@ -380,7 +380,7 @@ export default function CourseDaysPage({ params }: PageProps) {
           )}
         </div>
         <div className="shrink-0 px-4 pb-4">
-          <Link href={`/courses/mine/${id}/edit/places?day=${day}`} className="flex h-12 items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white">
+          <Link href={`/courses/mine/${id}/edit/places?day=${day}`} className="flex h-12 items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white transition-colors active:bg-[#5319c8]">
             장소 추가
           </Link>
         </div>

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LinkIcon, courseLinkHref } from '@/components/course-link';
+import { EditorSkeleton } from '@/components/skeleton';
 import { createCourseId, getCourse, saveCourseMeta } from '@/lib/course-store';
 import { compressImage } from '@/lib/compress-image';
 
@@ -168,7 +169,7 @@ export default function CourseEditPage({ params }: PageProps) {
     return nextId;
   };
 
-  if (!ready) return <div className="p-4 text-sm font-bold text-[#464a4d]">코스를 불러오는 중...</div>;
+  if (!ready) return <EditorSkeleton />;
 
   return (
     <div className="px-4 pb-28 pt-4">
@@ -222,7 +223,7 @@ export default function CourseEditPage({ params }: PageProps) {
         <button
           type="button"
           onClick={() => router.push(`/courses/mine/${persist()}/edit/days`)}
-          className="flex h-12 w-full items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white"
+          className="flex h-12 w-full items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white transition-colors active:bg-[#5319c8]"
         >
           다음 단계로 가기
         </button>

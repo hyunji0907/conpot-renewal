@@ -12,6 +12,10 @@ body {
   font-family: Pretendard, "Apple SD Gothic Neo", sans-serif;
 }
 
+.gm-err-container {
+  display: none !important;
+}
+
 @media (min-width: 768px) {
   body {
     background: #f3f4f6;

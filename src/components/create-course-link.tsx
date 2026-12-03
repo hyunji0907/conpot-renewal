@@ -49,8 +49,9 @@ export function CreateCourseLabel() {
 
 export function CreateCourseLink({ className, children }: { className?: string; children: React.ReactNode }) {
   const signedIn = useSignedIn();
+  const press = className?.includes('bg-[#6f31f9]') ? 'transition-colors active:bg-[#5319c8]' : '';
   return (
-    <Link href={createCourseHref(signedIn)} className={className}>
+    <Link href={createCourseHref(signedIn)} className={`${className ?? ''} ${press}`}>
       {children}
     </Link>
   );

@@ -6,6 +6,7 @@ import { CourseRouteMap, routeForStops } from '@/components/google-map';
 import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
 import { CourseRow, MapPin, Photo, PlacePhotoCard, ProgressRate } from '@/components/photo';
+import { CourseRowSkeleton, PlaceCardSkeleton } from '@/components/skeleton';
 import { courseVisits, loadCourses, loadVisits, placeRating, publishPlaceSaves, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import type { OperatorCourse } from '@/lib/catalog';
 import { contentOf, courseAuthor, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
@@ -227,7 +228,9 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">지금 인기 있는 배경지</h2>
       <PlaceStrip>
-        {places
+        {!catalog
+          ? Array.from({ length: 4 }, (_, index) => <PlaceCardSkeleton key={index} />)
+          : places
           .filter((place) => placeThumbnail(place))
           .slice(0, 8)
           .map((place, index) => {
@@ -255,7 +258,16 @@ export default function HomePage() {
           })}
       </PlaceStrip>
 
-      {featured ? (
+      {!catalog ? (
+        <div className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]" aria-hidden="true">
+          <div className="h-44 bg-[#e4e7ea]" />
+          <div className="px-4 py-3">
+            <div className="h-4 w-24 rounded bg-[#e4e7ea]" />
+            <div className="mt-3 h-5 w-3/4 rounded bg-[#e4e7ea]" />
+            <div className="mt-3 h-4 w-1/2 rounded bg-[#e4e7ea]" />
+          </div>
+        </div>
+      ) : featured ? (
         <FeaturedCourse
           course={featured}
           author={featuredAuthor}
@@ -268,6 +280,7 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">이런 코스는 어때요?</h2>
       <div className="mt-3 flex flex-col gap-4 px-4">
+        {!catalog ? Array.from({ length: 3 }, (_, index) => <CourseRowSkeleton key={index} />) : null}
         {suggested.map((course) => {
           const author = courseAuthor(catalog, course.author, viewer);
           return (
@@ -292,6 +305,9 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">콘팟 매거진 둘러보기</h2>
       <PlaceStrip>
+        {!catalog
+          ? Array.from({ length: 2 }, (_, index) => <div key={index} className="h-[280px] w-[248px] shrink-0 rounded-[20px] bg-[#e4e7ea]" aria-hidden="true" />)
+          : null}
         {magazineCards.map((card, index) => (
           <a key={`${card.url}-${index}`} href={card.url} target="_blank" rel="noopener noreferrer" className="w-[248px] shrink-0 self-start overflow-hidden rounded-[20px] bg-[#d9e2ea]">
             <img src={card.image} alt="" className="block h-auto w-full" />
@@ -302,7 +318,7 @@ export default function HomePage() {
         href={magazineProfileUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="mx-4 mt-4 flex h-12 items-center justify-center gap-1 rounded-2xl border border-[#e6e8ea] text-base font-bold"
+        className="mx-4 mt-4 flex h-12 items-center justify-center gap-1 rounded-2xl border border-[#e6e8ea] text-base font-bold transition-colors active:bg-[#e6e8ea]"
       >
         매거진 더보기
         <span aria-hidden="true">›</span>

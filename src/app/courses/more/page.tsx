@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { routeForStops } from '@/components/google-map';
 import { CourseRow } from '@/components/photo';
+import { CourseRowSkeleton } from '@/components/skeleton';
 import { courseAuthor, courseUpdatedLabel, placeOf, publicCourses } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useViewer } from '@/lib/use-viewer';
@@ -21,6 +22,7 @@ export default function MoreCoursesPage() {
         </button>
       </div>
       <div className="flex flex-col gap-4 px-4">
+        {!catalog ? Array.from({ length: 4 }, (_, index) => <CourseRowSkeleton key={index} />) : null}
         {courses.map((course) => {
           const author = courseAuthor(catalog, course.author, viewer);
           return (

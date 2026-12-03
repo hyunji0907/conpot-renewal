@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ReorderHandle, reorderList, useReorderDrag } from '@/components/reorder-handle';
 import type { HomeContent, HomeMagazineCard } from '@/lib/catalog';
 import { compressImage } from '@/lib/compress-image';
+import { EditorSkeleton } from '@/components/skeleton';
 
 const emptyHome = (): HomeContent => ({ heroPhotos: [], magazineProfileUrl: '', magazineCards: [] });
 
@@ -58,7 +59,7 @@ export default function AdminHomePage() {
     setSaved(true);
   };
 
-  if (!ready && !error) return <p className="text-sm font-bold text-[#757b80]">불러오는 중...</p>;
+  if (!ready && !error) return <EditorSkeleton />;
 
   return (
     <div>
