@@ -32,7 +32,6 @@ export function LoginButtons({
   providers: Provider[];
 }) {
   const [framed, setFramed] = useState(false);
-  const [stuck, setStuck] = useState(false);
   const [copied, setCopied] = useState(false);
   const [android, setAndroid] = useState(false);
 
@@ -41,7 +40,7 @@ export function LoginButtons({
     setAndroid(/Android/i.test(navigator.userAgent));
   }, []);
 
-  if (stuck) {
+  if (framed) {
     const url = outsideLoginUrl();
     const openInChrome = android ? chromeIntent(new URL(url)) : '';
     return (
@@ -84,12 +83,10 @@ export function LoginButtons({
         <form
           key={provider.id}
           action={action}
-          target={framed ? '_top' : undefined}
-          onSubmit={() => {
-            if (!framed) return;
-            window.setTimeout(() => {
-              if (inFrame()) setStuck(true);
-            }, 1200);
+          onSubmit={(event) => {
+            if (!inFrame()) return;
+            event.preventDefault();
+            setFramed(true);
           }}
         >
           <input type="hidden" name="provider" value={provider.id} />
