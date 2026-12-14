@@ -13,6 +13,7 @@ export async function POST(request: Request) {
   response.cookies.set(ADMIN_COOKIE, adminToken(), {
     httpOnly: true,
     sameSite: 'lax',
+    secure: request.headers.get('x-forwarded-proto') === 'https' || new URL(request.url).protocol === 'https:',
     path: '/',
     maxAge: 60 * 60 * 24 * 14,
   });

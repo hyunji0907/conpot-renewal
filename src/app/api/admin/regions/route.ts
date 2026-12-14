@@ -12,7 +12,7 @@ export async function PUT(request: Request) {
   const block = await denied();
   if (block) return block;
   const region = (await request.json()) as Region;
-  const result = saveRegion(region);
+  const result = await saveRegion(region);
   if ('error' in result) return NextResponse.json(result, { status: 400 });
   return NextResponse.json(result.value);
 }
@@ -21,7 +21,7 @@ export async function DELETE(request: Request) {
   const block = await denied();
   if (block) return block;
   const id = new URL(request.url).searchParams.get('id') ?? '';
-  const result = deleteRegion(id);
+  const result = await deleteRegion(id);
   if ('error' in result) return NextResponse.json(result, { status: 400 });
   return NextResponse.json({ ok: true });
 }

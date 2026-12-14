@@ -1,5 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import { pullCatalogFile, pushCatalogFile, remoteCatalogEnabled } from '@/lib/catalog-github';
+import { externalizeCatalogImages } from '@/lib/media-files';
 import { defaultCatalog, emptyPlace, emptyStopNote, type Catalog, type Content, type HomeContent, type OperatorCourse, type OperatorCourseStop, type OperatorProfile, type OperatorStopNote, type Place, type Region } from '@/lib/catalog';
 
 const filePath = path.join(process.cwd(), 'data', 'catalog.json');
@@ -26,19 +28,62 @@ export function readCatalog(): Catalog {
 }
 
 export function writeCatalog(catalog: Catalog) {
+  externalizeCatalogImages(catalog);
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, `${JSON.stringify(catalog, null, 2)}\n`, 'utf8');
 }
 
-function update<T>(change: (catalog: Catalog) => { error: string } | { value: T }) {
-  const catalog = readCatalog();
-  const result = change(catalog);
-  if ('error' in result) return result;
-  writeCatalog(catalog);
-  return result;
+let remoteCache: { sha: string; catalog: Catalog } | null = null;
+
+async function loadCatalog() {
+  if (!remoteCatalogEnabled()) return { catalog: readCatalog(), sha: null as string | null };
+  if (!remoteCache) {
+    const pulled = await pullCatalogFile();
+    remoteCache = { sha: pulled.sha, catalog: withProfile(withHome(withCourses(JSON.parse(pulled.text) as Catalog))) };
+  }
+  return { catalog: structuredClone(remoteCache.catalog), sha: remoteCache.sha };
 }
 
-export function saveRegion(region: Region) {
+async function persistCatalog(catalog: Catalog, sha: string | null) {
+  if (!remoteCatalogEnabled()) {
+    try {
+      writeCatalog(catalog);
+      return '';
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'EROFS' || code === 'EPERM' || code === 'EACCES') return '배포된 사이트에서는 목록 파일을 수정할 수 없습니다.';
+      return '저장에 실패했습니다.';
+    }
+  }
+  if (!sha) return '목록 파일의 버전을 확인하지 못했습니다.';
+  try {
+    externalizeCatalogImages(catalog);
+    const nextSha = await pushCatalogFile(`${JSON.stringify(catalog, null, 2)}\n`, sha);
+    remoteCache = { sha: nextSha || sha, catalog: structuredClone(catalog) };
+    return '';
+  } catch {
+    remoteCache = null;
+    return '목록을 저장소에 반영하지 못했습니다.';
+  }
+}
+
+export async function readLatestCatalog() {
+  return (await loadCatalog()).catalog;
+}
+
+function update<T>(change: (catalog: Catalog) => { error: string } | { value: T }) {
+  return loadCatalog()
+    .then(async (loaded) => {
+      const result = change(loaded.catalog);
+      if ('error' in result) return result;
+      const failure = await persistCatalog(loaded.catalog, loaded.sha);
+      if (failure) return { error: failure };
+      return result;
+    })
+    .catch(() => ({ error: '목록을 저장하지 못했습니다.' }));
+}
+
+export async function saveRegion(region: Region) {
   return update((catalog) => {
     if (!region.country.trim() || !region.name.trim()) return { error: '국가와 지역명을 입력해 주세요.' };
     const next = {
@@ -55,7 +100,7 @@ export function saveRegion(region: Region) {
   });
 }
 
-export function deleteRegion(id: string) {
+export async function deleteRegion(id: string) {
   return update((catalog) => {
     if (catalog.places.some((place) => place.regionId === id)) return { error: '이 지역을 쓰는 장소가 있어 지울 수 없습니다.' };
     catalog.regions = catalog.regions.filter((region) => region.id !== id);
@@ -63,7 +108,7 @@ export function deleteRegion(id: string) {
   });
 }
 
-export function saveContent(content: Content) {
+export async function saveContent(content: Content) {
   return update((catalog) => {
     if (!content.title.trim()) return { error: '작품 제목을 입력해 주세요.' };
     const next = {
@@ -80,7 +125,7 @@ export function saveContent(content: Content) {
   });
 }
 
-export function deleteContent(id: string) {
+export async function deleteContent(id: string) {
   return update((catalog) => {
     if (catalog.places.some((place) => place.contentIds.includes(id) || place.featuredContentId === id)) {
       return { error: '이 작품을 쓰는 장소가 있어 지울 수 없습니다.' };
@@ -90,7 +135,7 @@ export function deleteContent(id: string) {
   });
 }
 
-export function savePlace(place: Place) {
+export async function savePlace(place: Place) {
   return update((catalog) => {
     if (!place.name.trim()) return { error: '장소 이름을 입력해 주세요.' };
     if (place.regionId && !catalog.regions.some((region) => region.id === place.regionId)) return { error: '지역을 선택해 주세요.' };
@@ -124,7 +169,7 @@ export function savePlace(place: Place) {
   });
 }
 
-export function deletePlace(id: string) {
+export async function deletePlace(id: string) {
   return update((catalog) => {
     catalog.places = catalog.places.filter((place) => place.id !== id);
     catalog.courses = catalog.courses.map((course) => ({
@@ -135,7 +180,7 @@ export function deletePlace(id: string) {
   });
 }
 
-export function saveOperatorCourse(course: OperatorCourse) {
+export async function saveOperatorCourse(course: OperatorCourse) {
   return update((catalog) => {
     if (!course.title.trim()) return { error: '코스 제목을 입력해 주세요.' };
     const dayCount = Math.max(1, Math.min(14, Math.round(course.dayCount) || 1));
@@ -174,14 +219,14 @@ export function saveOperatorCourse(course: OperatorCourse) {
   });
 }
 
-export function deleteOperatorCourse(id: string) {
+export async function deleteOperatorCourse(id: string) {
   return update((catalog) => {
     catalog.courses = catalog.courses.filter((course) => course.id !== id);
     return { value: id };
   });
 }
 
-export function moveOperatorCourse(id: string, direction: -1 | 1) {
+export async function moveOperatorCourse(id: string, direction: -1 | 1) {
   return update((catalog) => {
     const index = catalog.courses.findIndex((course) => course.id === id);
     const target = index + direction;
@@ -192,7 +237,7 @@ export function moveOperatorCourse(id: string, direction: -1 | 1) {
   });
 }
 
-export function saveHome(home: HomeContent) {
+export async function saveHome(home: HomeContent) {
   return update((catalog) => {
     const heroPhotos = (home.heroPhotos ?? []).map((photo) => photo.trim()).filter(Boolean);
     const magazineProfileUrl = (home.magazineProfileUrl ?? '').trim();
@@ -205,7 +250,7 @@ export function saveHome(home: HomeContent) {
   });
 }
 
-export function saveOperatorProfile(profile: OperatorProfile) {
+export async function saveOperatorProfile(profile: OperatorProfile) {
   const nickname = profile.nickname.trim().slice(0, 20);
   const photo = profile.photo;
   const current = readCatalog();

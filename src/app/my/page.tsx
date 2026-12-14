@@ -13,6 +13,7 @@ import { useCatalog } from '@/lib/use-catalog';
 import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
 import { logout } from '@/app/my/logout';
 import { compressImage } from '@/lib/compress-image';
+import { saveImage } from '@/lib/save-image';
 
 type Account = { id: string; name: string; image: string; email: string };
 
@@ -235,7 +236,8 @@ export default function MyPage() {
                 const file = event.target.files?.[0];
                 event.target.value = '';
                 if (!file || !account) return;
-                readPhoto(file)
+                const store = account.email === OPERATOR_EMAIL ? saveImage(file) : readPhoto(file);
+                store
                   .then((nextPhoto) => {
                     setProfile((current) => {
                       const next = { ...current, photo: nextPhoto };

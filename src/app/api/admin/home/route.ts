@@ -6,7 +6,7 @@ import type { HomeContent } from '@/lib/catalog';
 export async function PUT(request: Request) {
   if (!(await isAdminRequest())) return NextResponse.json({ error: '로그인이 필요합니다.' }, { status: 401 });
   const home = (await request.json()) as HomeContent;
-  const result = saveHome(home);
+  const result = await saveHome(home);
   if ('error' in result) return NextResponse.json(result, { status: 400 });
   return NextResponse.json(result.value);
 }

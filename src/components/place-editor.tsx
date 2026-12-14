@@ -8,7 +8,7 @@ import { EditorSkeleton } from '@/components/skeleton';
 import { ReorderHandle, reorderList, useReorderDrag } from '@/components/reorder-handle';
 import { TRANSIT_KINDS, emptyPlace, type Catalog, type Place, type PlaceTransit } from '@/lib/catalog';
 import { clearVisit, markVisit, subscribeCourses, visitFor } from '@/lib/course-store';
-import { compressImage } from '@/lib/compress-image';
+import { saveImage } from '@/lib/save-image';
 
 const field = 'mt-1 h-10 w-full rounded-xl border border-[#e8eef2] px-3 text-sm font-bold outline-none';
 const DRAFT_KEY = 'conpot.admin-google-place';
@@ -271,7 +271,7 @@ export function PlaceEditor({ placeId }: { placeId: string }) {
           {place.photos.map((photo, index) => (
             <div key={index} {...photoDrag.rowProps(index)} className={`flex items-center gap-3 rounded-xl ${photoDrag.over === index ? 'bg-[#f4f0ff]' : ''}`}>
               {photo.url ? <img src={photo.url} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#e8eef2]" />}
-              {photo.url.startsWith('data:') ? (
+              {photo.url.startsWith('data:') || photo.url.startsWith('/media/') ? (
                 <p className="min-w-0 flex-1 truncate text-sm font-bold text-[#757b80]">업로드한 사진</p>
               ) : (
                 <input className={field + ' mt-0'} value={photo.url} onChange={(event) => patch({ photos: replace(place.photos, index, { url: event.target.value }) })} placeholder="이미지 주소" />
@@ -427,7 +427,7 @@ function splitList(value: string) {
 }
 
 function readPhoto(file: File) {
-  return compressImage(file);
+  return saveImage(file);
 }
 
 function numberOrNull(value: string) {

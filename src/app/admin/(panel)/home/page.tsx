@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ReorderHandle, reorderList, useReorderDrag } from '@/components/reorder-handle';
 import type { HomeContent, HomeMagazineCard } from '@/lib/catalog';
-import { compressImage } from '@/lib/compress-image';
+import { saveImage } from '@/lib/save-image';
 import { EditorSkeleton } from '@/components/skeleton';
 
 const emptyHome = (): HomeContent => ({ heroPhotos: [], magazineProfileUrl: '', magazineCards: [] });
@@ -37,7 +37,7 @@ export default function AdminHomePage() {
   const readFiles = (files: File[], onDone: (urls: string[]) => void) => {
     Promise.all(files.map((file) => readPhoto(file)))
       .then(onDone)
-      .catch(() => setError('사진을 읽지 못했습니다.'));
+      .catch(() => setError('사진을 저장하지 못했습니다.'));
   };
 
   const save = async () => {
@@ -170,5 +170,5 @@ function replaceCard(cards: HomeMagazineCard[], index: number, card: HomeMagazin
 }
 
 function readPhoto(file: File) {
-  return compressImage(file);
+  return saveImage(file);
 }

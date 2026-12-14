@@ -12,7 +12,7 @@ export async function PUT(request: Request) {
   const block = await denied();
   if (block) return block;
   const content = (await request.json()) as Content;
-  const result = saveContent(content);
+  const result = await saveContent(content);
   if ('error' in result) return NextResponse.json(result, { status: 400 });
   return NextResponse.json(result.value);
 }
@@ -21,7 +21,7 @@ export async function DELETE(request: Request) {
   const block = await denied();
   if (block) return block;
   const id = new URL(request.url).searchParams.get('id') ?? '';
-  const result = deleteContent(id);
+  const result = await deleteContent(id);
   if ('error' in result) return NextResponse.json(result, { status: 400 });
   return NextResponse.json({ ok: true });
 }

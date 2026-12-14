@@ -9,7 +9,7 @@ import { AddPhotoButton, Photo } from '@/components/photo';
 import { EditorSkeleton } from '@/components/skeleton';
 import { emptyOperatorCourse, emptyPlace, emptyStopNote, type Catalog, type OperatorCourse, type OperatorCourseStop, type OperatorStopNote, type Place } from '@/lib/catalog';
 import { matchesQuery, placeKeywords, placeOf, placeThumbnail, isRegisteredPlace } from '@/lib/catalog-view';
-import { compressImage } from '@/lib/compress-image';
+import { saveImage } from '@/lib/save-image';
 
 const DAYS = ['1일', '2일', '3일', '4일', '5일', '6일', '7일'];
 const DAY_HEIGHT = 40;
@@ -63,26 +63,32 @@ export function CourseEditor({ courseId }: { courseId: string }) {
     setPending(true);
     setSaved(false);
     setError('');
-    const response = await fetch('/api/admin/courses', {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(next),
-    });
-    const body = (await response.json().catch(() => null)) as (OperatorCourse & { error?: string }) | null;
-    setPending(false);
-    if (!response.ok || !body || body.error) {
-      setError(body?.error ?? '저장에 실패했습니다.');
+    try {
+      const response = await fetch('/api/admin/courses', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      const body = (await response.json().catch(() => null)) as (OperatorCourse & { error?: string }) | null;
+      if (!response.ok || !body || body.error) {
+        setError(body?.error ?? '저장에 실패했습니다.');
+        return null;
+      }
+      const stored = { ...emptyOperatorCourse(), ...body, places: body.places ?? [], entries: body.entries ?? {} };
+      setCourse(stored);
+      if (nextStep === step) {
+        setSaved(true);
+        window.setTimeout(() => setSaved(false), 1500);
+      }
+      const nextUrl = `/admin/courses/${stored.id}?step=${nextStep}&day=${day}`;
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) router.replace(nextUrl);
+      return stored;
+    } catch {
+      setError('저장에 실패했습니다.');
       return null;
+    } finally {
+      setPending(false);
     }
-    const stored = { ...emptyOperatorCourse(), ...body, places: body.places ?? [], entries: body.entries ?? {} };
-    setCourse(stored);
-    if (nextStep === step) {
-      setSaved(true);
-      window.setTimeout(() => setSaved(false), 1500);
-    }
-    const nextUrl = `/admin/courses/${stored.id}?step=${nextStep}&day=${day}`;
-    if (`${window.location.pathname}${window.location.search}` !== nextUrl) router.replace(nextUrl);
-    return stored;
   };
 
   if (error && !ready) return <p className="text-sm font-bold text-[#d92d20]">{error}</p>;
@@ -181,7 +187,8 @@ export function CourseEditor({ courseId }: { courseId: string }) {
           </a>
         ) : null}
       </div>
-      <div className="mx-auto flex h-[min(844px,calc(100dvh-8rem))] w-full max-w-[390px] flex-col overflow-hidden rounded-[28px] border border-[#e8eef2] bg-white">
+      <div className="mx-auto flex h-dvh w-full max-w-none flex-col overflow-hidden bg-white max-md:fixed max-md:inset-0 max-md:z-40 md:h-[min(844px,calc(100dvh-8rem))] md:max-w-[390px] md:rounded-[28px] md:border md:border-[#e8eef2]">
+        {error ? <p className="shrink-0 bg-[#fff1f0] px-4 py-2 text-sm font-bold text-[#d92d20]">{error}</p> : null}
         {step === 'edit' ? (
           <EditStep
             course={course}
@@ -248,7 +255,6 @@ export function CourseEditor({ courseId }: { courseId: string }) {
           />
         ) : null}
       </div>
-      {error ? <p className="mx-auto mt-3 w-full max-w-[390px] text-sm font-bold text-[#d92d20]">{error}</p> : null}
       <input
         ref={fileRef}
         type="file"
@@ -268,7 +274,7 @@ export function CourseEditor({ courseId }: { courseId: string }) {
                 return { ...current, entries: { ...current.entries, [target]: { ...note, photos: [...note.photos, photo] } } };
               });
             })
-            .catch(() => setError('사진을 읽지 못했습니다.'));
+            .catch(() => setError('사진을 저장하지 못했습니다.'));
         }}
       />
     </div>
@@ -296,12 +302,12 @@ function EditStep({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative z-20 flex h-12 shrink-0 items-center justify-between bg-white px-4">
+      <div className="relative z-30 flex h-12 shrink-0 items-center justify-between bg-white px-2">
         <button type="button" onClick={onBack} className="text-base font-bold text-[#464a4d]" aria-label="뒤로">
           ←
         </button>
         <h1 className="text-base font-bold text-[#464a4d]">코스 편집</h1>
-        <button type="button" onClick={onSave} disabled={pending} className="text-base font-bold text-[#6f31f9] disabled:opacity-60">
+        <button type="button" onClick={onSave} disabled={pending} className="flex h-11 shrink-0 items-center px-2 text-base font-bold text-[#6f31f9] disabled:opacity-60">
           {pending ? '저장 중' : saved ? '저장됨' : '저장'}
         </button>
       </div>
@@ -403,16 +409,16 @@ function DaysStep({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative z-20 flex h-12 shrink-0 items-center bg-white px-4">
+      <div className="relative z-30 flex h-12 shrink-0 items-center bg-white px-2">
         <button type="button" onClick={onBack} className="relative z-10 text-lg font-bold" aria-label="뒤로">
           ←
         </button>
         <p className="pointer-events-none absolute inset-x-16 truncate text-center text-base font-bold">{course.title || '코스'}</p>
-        <button type="button" onClick={onSave} disabled={pending} className="relative z-10 ml-auto text-base font-bold text-[#6f31f9] disabled:opacity-60">
+        <button type="button" onClick={onSave} disabled={pending} className="relative z-30 ml-auto flex h-11 shrink-0 items-center px-2 text-base font-bold text-[#6f31f9] disabled:opacity-60">
           {pending ? '저장 중' : saved ? '저장됨' : '저장'}
         </button>
       </div>
-      <div className="relative z-0 min-h-0 flex-1 overflow-hidden bg-[#d9e2ea]">
+      <div className="relative z-0 min-h-0 flex-1 overflow-hidden bg-[#d9e2ea] [contain:paint]">
         {routeDays.length ? <CourseRouteMap days={routeDays} interactive padding={{ top: 24, right: 28, bottom: 280, left: 28 }} /> : null}
         <section className="absolute inset-x-0 bottom-0 flex h-[72%] flex-col overflow-hidden rounded-t-[20px] bg-white">
           <div className="shrink-0 px-4 pt-3">
@@ -572,16 +578,16 @@ function PlacesStep({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative z-20 flex h-12 shrink-0 items-center bg-white px-4">
+      <div className="relative z-30 flex h-12 shrink-0 items-center bg-white px-2">
         <button type="button" onClick={onBack} className="relative z-10 text-lg font-bold" aria-label="뒤로">
           ←
         </button>
         <p className="pointer-events-none absolute inset-x-16 truncate text-center text-base font-bold">{course.title || '코스'}</p>
-        <button type="button" onClick={onSave} disabled={pending} className="relative z-10 ml-auto text-base font-bold text-[#6f31f9] disabled:opacity-60">
+        <button type="button" onClick={onSave} disabled={pending} className="relative z-30 ml-auto flex h-11 shrink-0 items-center px-2 text-base font-bold text-[#6f31f9] disabled:opacity-60">
           {pending ? '저장 중' : saved ? '저장됨' : '저장'}
         </button>
       </div>
-      <div className="relative z-0 min-h-0 flex-1 overflow-hidden bg-[#d9e2ea]">
+      <div className="relative z-0 min-h-0 flex-1 overflow-hidden bg-[#d9e2ea] [contain:paint]">
         {routeDays.length ? <CourseRouteMap days={routeDays} interactive padding={{ top: 24, right: 28, bottom: 280, left: 28 }} /> : null}
         <section className="absolute inset-x-0 bottom-0 flex h-[72%] flex-col overflow-hidden rounded-t-[20px] bg-white">
           <div className="shrink-0 px-4 pt-4">
@@ -859,5 +865,5 @@ function startReorder(event: React.PointerEvent<HTMLButtonElement>, placeId: str
 }
 
 function readPhoto(file: File) {
-  return compressImage(file);
+  return saveImage(file);
 }
