@@ -1,4 +1,5 @@
 import { GENERAL_PLACES_EVENT } from '@/lib/general-places';
+import { applyCourseSaveRead, beginCourseSaveWrite, courseSaveEpoch, finishCourseSaveWrite } from '@/lib/course-save-counts';
 import { applyPlaceSaveRead, beginPlaceSaveWrite, finishPlaceSaveWrite, placeSaveEpoch } from '@/lib/place-save-counts';
 import { OPERATOR_EMAIL } from '@/lib/profile-store';
 
@@ -23,6 +24,7 @@ export type MyCourse = {
   entries: Record<string, PlaceEntry>;
   updatedAt: string;
   savedAt?: string;
+  draft?: boolean;
 };
 
 export type PlaceVisit = { placeId: string; date: string; at?: string };
@@ -58,6 +60,7 @@ function emptyCourse(id: string): MyCourse {
     stops: [],
     entries: {},
     updatedAt: new Date().toISOString(),
+    draft: true,
   };
 }
 
@@ -154,6 +157,21 @@ export function stampSavedCourses() {
     COURSE_KEY,
     courses.map((course) => (course.sourceId && !course.savedAt ? { ...course, savedAt } : course)),
   );
+}
+
+export function commitCourse(id: string) {
+  const current = getCourse(id);
+  if (!current) return;
+  saveCourse({ ...current, draft: false });
+}
+
+export function discardEmptyDrafts() {
+  const courses = loadCourses();
+  const next = courses.filter((course) => {
+    if (course.sourceId || course.draft) return true;
+    return Boolean(course.title.trim() || course.stops.length > 0);
+  });
+  if (next.length !== courses.length) writeJson(COURSE_KEY, next);
 }
 
 export function deleteCourse(id: string) {
@@ -291,6 +309,38 @@ export function publishPlaceSaves() {
     .then((response) => (response.ok ? (response.json() as Promise<{ counts?: Record<string, number> }>) : null))
     .then((body) => {
       finishPlaceSaveWrite(body?.counts, ticket);
+      return body;
+    })
+    .catch(() => null);
+}
+
+export function savedCourseSourceIds() {
+  return [...new Set(loadCourses().flatMap((course) => (course.sourceId ? [course.sourceId] : [])))];
+}
+
+export function publishCourseSaves() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  const ticket = beginCourseSaveWrite();
+  return fetch('/api/courses/saves', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ courseIds: savedCourseSourceIds() }),
+  })
+    .then((response) => (response.ok ? (response.json() as Promise<{ counts?: Record<string, number> }>) : null))
+    .then((body) => {
+      finishCourseSaveWrite(body?.counts, ticket);
+      return body;
+    })
+    .catch(() => null);
+}
+
+export function loadCourseSaveCounts() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  const seen = courseSaveEpoch();
+  return fetch('/api/courses/saves')
+    .then((response) => (response.ok ? (response.json() as Promise<{ counts?: Record<string, number> }>) : null))
+    .then((body) => {
+      applyCourseSaveRead(body?.counts, seen);
       return body;
     })
     .catch(() => null);

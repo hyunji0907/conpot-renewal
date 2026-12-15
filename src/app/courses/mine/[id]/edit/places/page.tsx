@@ -197,7 +197,7 @@ export default function AddPlacePage({ params }: PageProps) {
         <span className="relative z-10 ml-auto text-base font-bold text-[#6f31f9]">저장</span>
       </div>
       <div ref={containerRef} className="relative min-h-0 flex-1 bg-[#d9e2ea]">
-      {routeDays.length ? <CourseRouteMap days={routeDays} interactive padding={mapPadding} /> : null}
+      <CourseRouteMap days={routeDays} interactive padding={mapPadding} />
       <section
         ref={sheetRef}
         className={`absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-[20px] bg-white ${motion ? 'transition-[height] duration-300 ease-out' : ''}`}

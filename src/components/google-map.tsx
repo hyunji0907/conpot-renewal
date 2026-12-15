@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 export type MapPoint = { id: string; name: string; lat: number; lng: number };
 
 const KOREA = { lat: 36.4, lng: 127.8 };
+const SEOUL = { lat: 37.5, lng: 126.98 };
+const SEOUL_ZOOM = 12;
 
 type LatLng = { lat: number; lng: number };
 
@@ -40,11 +42,8 @@ type GoogleMarker = {
 type GooglePolyline = { setMap: (map: null) => void };
 
 type PinIcon = {
-  path: string;
-  fillColor: string;
-  fillOpacity: number;
-  strokeWeight: number;
-  scale: number;
+  url: string;
+  scaledSize: object;
   anchor: object;
   labelOrigin: object;
 };
@@ -77,6 +76,7 @@ type GoogleNamespace = {
     }) => GooglePolyline;
     LatLngBounds: new () => { extend: (position: LatLng) => void };
     Point: new (x: number, y: number) => object;
+    Size: new (width: number, height: number) => object;
     SymbolPath: { CIRCLE: number };
     event: { addListenerOnce: (instance: object, name: string, handler: () => void) => void };
   };
@@ -187,19 +187,16 @@ function keepMapFilled(map: GoogleMapInstance, element: HTMLElement) {
   return () => observer.disconnect();
 }
 
-function pinIcon(selected: boolean, name = ''): PinIcon {
+const PIN_WIDTH = 28;
+const PIN_HEIGHT = 36;
+
+function pinIcon(selected: boolean): PinIcon {
   const maps = window.google?.maps;
-  const scale = 0.8;
-  const textWidth = name.length * 12;
-  const labelX = 10 + (6 + textWidth / 2) / scale;
   return {
-    path: 'M0 0C-2.2-16.5-11-19-11-28a11 11 0 1 1 22 0c0 9-8.8 11.5-11 28z',
-    fillColor: selected ? '#6f31f9' : '#17191a',
-    fillOpacity: 1,
-    strokeWeight: 0,
-    scale,
-    anchor: maps ? new maps.Point(0, 0) : {},
-    labelOrigin: maps ? new maps.Point(labelX, -28) : {},
+    url: selected ? '/map-pin-active.svg' : '/map-pin.svg',
+    scaledSize: maps ? new maps.Size(PIN_WIDTH, PIN_HEIGHT) : {},
+    anchor: maps ? new maps.Point(PIN_WIDTH / 2, PIN_HEIGHT - 1) : {},
+    labelOrigin: maps ? new maps.Point(PIN_WIDTH + 2, 13) : {},
   };
 }
 
@@ -217,7 +214,6 @@ export function GoogleMapView({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GoogleMapInstance | null>(null);
   const markersRef = useRef<Map<string, GoogleMarker>>(new Map());
-  const namesRef = useRef<Map<string, string>>(new Map());
   const onSelectRef = useRef(onSelect);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -246,8 +242,8 @@ export function GoogleMapView({
         if (cancelled || mapRef.current || !containerRef.current || !window.google) return;
         const element = containerRef.current;
         const map = new window.google.maps.Map(element, {
-          center: KOREA,
-          zoom: 7,
+          center: SEOUL,
+          zoom: SEOUL_ZOOM,
           minZoom: zoomThatFills(element),
           disableDefaultUI: true,
           clickableIcons: false,
@@ -276,10 +272,9 @@ export function GoogleMapView({
     if (!ready || !map || !google) return;
     markersRef.current.forEach((marker) => marker.setMap(null));
     markersRef.current.clear();
-    namesRef.current.clear();
     if (places.length === 0) {
-      map.setCenter(KOREA);
-      map.setZoom(7);
+      map.setCenter(SEOUL);
+      map.setZoom(SEOUL_ZOOM);
       return;
     }
     const bounds = new google.maps.LatLngBounds();
@@ -291,14 +286,13 @@ export function GoogleMapView({
         label: embedded
           ? undefined
           : { text: place.name, color: '#17191a', fontSize: '12px', fontWeight: '700', className: 'conpot-pin-label' },
-        icon: pinIcon(place.id === selectedId, place.name),
+        icon: pinIcon(place.id === selectedId),
       });
       marker.addListener('click', () => {
         onSelectRef.current(place.id);
         map.panTo({ lat: place.lat, lng: place.lng });
       });
       markersRef.current.set(place.id, marker);
-      namesRef.current.set(place.id, place.name);
       bounds.extend({ lat: place.lat, lng: place.lng });
     }
     if (places.length === 1) {
@@ -314,7 +308,7 @@ export function GoogleMapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    markersRef.current.forEach((marker, id) => marker.setIcon(pinIcon(id === selectedId, namesRef.current.get(id) ?? '')));
+    markersRef.current.forEach((marker, id) => marker.setIcon(pinIcon(id === selectedId)));
   }, [ready, selectedId]);
 
   return (
@@ -494,7 +488,7 @@ export function CourseRouteMap({
             position: { lat: stop.lat, lng: stop.lng },
             title: `${day.day}일차 ${stop.order}. ${stop.name}`,
             zIndex: 10 + stop.order,
-            label: { text: String(stop.order), color: '#ffffff', fontSize: markerScaleRef.current < 9 ? '9px' : '12px', fontWeight: '700' },
+            label: { text: String(stop.order), color: '#ffffff', fontSize: markerScaleRef.current < 9 ? '9px' : markerScaleRef.current <= 11 ? '12px' : `${Math.round(markerScaleRef.current * 0.9)}px`, fontWeight: '700' },
             icon: {
               path: google.maps.SymbolPath.CIRCLE,
               scale: markerScaleRef.current,

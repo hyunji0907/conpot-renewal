@@ -15,6 +15,28 @@ const DAYS = ['1일', '2일', '3일', '4일', '5일', '6일', '7일'];
 const DAY_HEIGHT = 40;
 const field = 'mt-1 h-10 w-full rounded-xl border border-[#e8eef2] px-3 text-base font-bold outline-none placeholder:text-[#a4adb2]';
 
+function IntroField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder="어떤 코스인지 소개해주세요."
+      className="mt-1 min-h-10 w-full resize-none overflow-hidden rounded-xl border border-[#e8eef2] px-3 py-2 text-base font-bold leading-6 outline-none placeholder:text-[#a4adb2]"
+    />
+  );
+}
+
 type Step = 'edit' | 'days' | 'places';
 type GooglePlace = { placeId: string; name: string; address: string };
 
@@ -322,7 +344,7 @@ function EditStep({
         </label>
         <label className="mt-4 block text-xs font-bold text-[#464a4d]">
           코스 소개 (선택)
-          <input value={course.intro} onChange={(event) => onChange({ intro: event.target.value })} className={field} placeholder="어떤 코스인지 소개해주세요." />
+          <IntroField value={course.intro} onChange={(intro) => onChange({ intro })} />
         </label>
         <p className="mt-4 text-xs font-bold text-[#464a4d]">기간 선택</p>
         <DayPicker

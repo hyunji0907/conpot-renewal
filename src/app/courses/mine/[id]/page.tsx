@@ -8,7 +8,8 @@ import { CourseItinerary } from '@/components/course-stops';
 import { CourseLinkChip } from '@/components/course-link';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
 import { CourseDetailSkeleton } from '@/components/skeleton';
-import { courseVisits, deleteCourse, dropMissingStops, getCourse, isSavedCourse, loadCourses, loadVisits, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { noteCourseSaveChange } from '@/lib/course-save-counts';
+import { courseVisits, deleteCourse, dropMissingStops, getCourse, isSavedCourse, loadCourses, loadVisits, publishCourseSaves, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import { courseAuthor, courseOf, dominantRegion, knownPlaceIds, placeOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useViewer } from '@/lib/use-viewer';
@@ -48,6 +49,7 @@ export default function MyCoursePage({ params }: PageProps) {
   const [record, setRecord] = useState({ courses: 0, photos: 0 });
   const [ready, setReady] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     const load = () => {
@@ -55,7 +57,7 @@ export default function MyCoursePage({ params }: PageProps) {
       setCourse(getCourse(id));
       if (viewer.signedIn) {
         setVisits(loadVisits());
-        const created = loadCourses().filter((item) => !item.sourceId);
+        const created = loadCourses().filter((item) => !item.sourceId && !item.draft);
         const photos = created.reduce((sum, item) => sum + Object.values(item.entries).reduce((count, entry) => count + entry.photos.length, 0), 0);
         setRecord({ courses: created.length, photos });
       } else {
@@ -78,21 +80,11 @@ export default function MyCoursePage({ params }: PageProps) {
     dropMissingStops(id, knownPlaceIds(catalog));
   }, [catalog, id]);
 
-  if (!ready || !viewer.ready || !viewer.signedIn) return <CourseDetailSkeleton />;
+  useEffect(() => {
+    if (ready && viewer.ready && viewer.signedIn && !course) router.replace('/courses?tab=mine');
+  }, [ready, viewer.ready, viewer.signedIn, course, router]);
 
-  if (!course) {
-    return (
-      <div className="px-4 pt-4 text-center">
-        <button type="button" onClick={() => router.push('/courses?tab=mine')} className="mb-8 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a]" aria-label="뒤로">
-          <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
-        </button>
-        <p className="text-lg font-bold">저장된 코스가 없어요.</p>
-        <Link href={`/courses/mine/${id}/edit`} className="mt-4 inline-flex h-10 items-center rounded-lg bg-[#6f31f9] px-4 text-sm font-bold text-white">
-          코스 만들기
-        </Link>
-      </div>
-    );
-  }
+  if (!ready || !viewer.ready || !viewer.signedIn || leaving || !course) return <CourseDetailSkeleton />;
 
   const keptStops = course.stops.filter((stop) => !catalog || placeOf(catalog, stop.placeId));
   const courseVisitsForProgress = courseVisits(course, visits);
@@ -106,7 +98,7 @@ export default function MyCoursePage({ params }: PageProps) {
   const author = saved ? courseAuthor(catalog, source?.author, viewer) : { name: viewer.name, image: viewer.image };
 
   return (
-    <div className={saved ? 'pb-8' : 'pb-28'}>
+    <div className="pb-8">
       <div className="relative h-56 bg-[#d9e2ea]">
         <button
           type="button"
@@ -144,6 +136,11 @@ export default function MyCoursePage({ params }: PageProps) {
       </div>
       <CourseItinerary catalog={catalog} dayCount={course.dayCount} stops={keptStops} entries={entries} visits={courseVisitsForProgress} />
       <div className="px-4 pt-8">
+        {saved ? null : (
+          <Link href={`/courses/mine/${id}/edit`} className="mb-2 flex h-12 items-center justify-center rounded-xl border border-[#e8eef2] bg-white text-base font-bold">
+            코스 수정하기
+          </Link>
+        )}
         {confirmDelete ? (
           <div>
             <p className="pb-2 text-center text-sm font-bold text-[#464a4d]">코스와 장소 기록이 함께 삭제됩니다.</p>
@@ -154,8 +151,16 @@ export default function MyCoursePage({ params }: PageProps) {
               <button
                 type="button"
                 onClick={() => {
+                  const sourceId = course.sourceId;
+                  setLeaving(true);
                   deleteCourse(id);
-                  router.push('/courses?tab=mine');
+                  if (sourceId) {
+                    noteCourseSaveChange(sourceId, false);
+                    void publishCourseSaves().then((body) => {
+                      if (!body?.counts) noteCourseSaveChange(sourceId, true);
+                    });
+                  }
+                  router.replace('/courses?tab=mine');
                 }}
                 className="flex h-12 flex-1 items-center justify-center rounded-xl bg-[#17191a] text-base font-bold text-white"
               >
@@ -169,13 +174,6 @@ export default function MyCoursePage({ params }: PageProps) {
           </button>
         )}
       </div>
-      {saved ? null : (
-        <div className="fixed inset-x-0 bottom-[calc(4rem-var(--keyboard-cover))] w-full px-4 md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
-          <Link href={`/courses/mine/${id}/edit`} className="flex h-12 items-center justify-center rounded-xl border border-[#e8eef2] bg-white text-base font-bold">
-            코스 수정하기
-          </Link>
-        </div>
-      )}
     </div>
   );
 }

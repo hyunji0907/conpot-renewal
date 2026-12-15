@@ -1,14 +1,24 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { BOARD_CATEGORIES, BoardBackButton, ImageGlyph, type BoardCategory } from '@/components/board-ui';
+import { compressImage } from '@/lib/compress-image';
+import { publishPost } from '@/lib/board-store';
+import { displayName, loadProfile } from '@/lib/profile-store';
+import { useViewer } from '@/lib/use-viewer';
 
 export default function BoardWritePage() {
+  const router = useRouter();
+  const viewer = useViewer();
   const [category, setCategory] = useState<BoardCategory>('전체');
   const [menuOpen, setMenuOpen] = useState(false);
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const imageFile = useRef<File | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -28,10 +38,37 @@ export default function BoardWritePage() {
 
   function chooseImage(file: File | undefined) {
     if (!file) return;
+    imageFile.current = file;
     setImageUrl((current) => {
       if (current) URL.revokeObjectURL(current);
       return URL.createObjectURL(file);
     });
+  }
+
+  async function publish() {
+    const body = description.trim();
+    if (!body || pending) return;
+    setPending(true);
+    setError('');
+    try {
+      const image = imageFile.current ? await compressImage(imageFile.current, { maxEdge: 960, quality: 0.72 }) : '';
+      let authorName = viewer.name;
+      let authorImage = viewer.image;
+      if (!viewer.signedIn) {
+        const session = await fetch('/api/auth/session').then((response) => (response.ok ? response.json() : null));
+        const user = session?.user as { name?: string | null; email?: string | null; image?: string | null } | undefined;
+        if (user) {
+          const profile = loadProfile(user.email || user.name || 'user');
+          authorName = displayName(user, profile.nickname);
+          authorImage = profile.photo || user.image || '';
+        }
+      }
+      publishPost({ category, body, image, authorName, authorImage });
+      router.push('/board');
+    } catch {
+      setError('게시하지 못했습니다. 다시 시도해주세요.');
+      setPending(false);
+    }
   }
 
   return (
@@ -63,8 +100,8 @@ export default function BoardWritePage() {
             </div>
           ) : null}
         </div>
-        <button type="button" className="ml-auto flex h-12 items-center px-4 text-base font-bold text-[#464a4d]">
-          게시하기
+        <button type="button" onClick={() => void publish()} disabled={pending || !description.trim()} className="ml-auto flex h-12 items-center px-4 text-base font-bold text-[#464a4d] disabled:opacity-40">
+          {pending ? '게시 중' : '게시하기'}
         </button>
       </div>
       <div className="px-4 pt-4">
@@ -98,6 +135,7 @@ export default function BoardWritePage() {
             className="mt-1 h-[201px] w-full resize-none rounded-xl border border-[#e8eef2] bg-white px-2 py-2 text-base font-bold text-[#17191a] outline-none placeholder:text-[#a4adb2]"
           />
         </label>
+        {error ? <p className="mt-3 text-xs font-bold text-[#d14343]">{error}</p> : null}
       </div>
     </div>
   );

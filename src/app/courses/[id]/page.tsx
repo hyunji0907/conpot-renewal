@@ -6,11 +6,12 @@ import { CoursePhotoReel, courseGallery } from '@/components/course-cover';
 import { CourseItinerary } from '@/components/course-stops';
 import { CourseLinkChip } from '@/components/course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
-import { MapPin, Photo } from '@/components/photo';
+import { MapPin, Photo, ProgressRate } from '@/components/photo';
 import { CourseDetailSkeleton } from '@/components/skeleton';
 import { contentOf, courseAuthor, courseOf, courseSummary } from '@/lib/catalog-view';
-import { loadCourses, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
+import { courseVisits, loadCourses, loadVisits, publishCourseSaves, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
 import { useCatalog } from '@/lib/use-catalog';
+import { useCourseSaveCounts } from '@/lib/use-course-save-counts';
 import { useViewer } from '@/lib/use-viewer';
 
 type PageProps = { params: Promise<{ id: string }> };
@@ -20,29 +21,30 @@ export default function CourseDetailPage({ params }: PageProps) {
   const router = useRouter();
   const { catalog, error } = useCatalog();
   const viewer = useViewer();
+  const saveCounts = useCourseSaveCounts();
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
   const [savedTick, setSavedTick] = useState(0);
   const course = courseOf(catalog, id);
-  const savedCopyId = viewer.signedIn ? (loadCourses().find((item) => item.sourceId === id)?.id ?? null) : null;
+  const savedCourse = viewer.signedIn ? (loadCourses().find((item) => item.sourceId === id) ?? null) : null;
   void savedTick;
 
   useEffect(() => subscribeCourses(() => setSavedTick((value) => value + 1)), []);
 
   useEffect(() => {
-    if (savedCopyId) router.replace(`/courses/mine/${savedCopyId}`);
-  }, [savedCopyId, router]);
+    if (viewer.signedIn) void publishCourseSaves();
+  }, [viewer.signedIn]);
 
   useEffect(() => {
-    if (!viewer.signedIn || savedCopyId) {
+    if (!viewer.signedIn) {
       setVisits([]);
       return;
     }
     const load = () => setVisits(loadVisits());
     load();
     return subscribeCourses(load);
-  }, [viewer.signedIn, savedCopyId]);
+  }, [viewer.signedIn]);
 
-  if (!viewer.ready || savedCopyId) {
+  if (!viewer.ready) {
     return <CourseDetailSkeleton />;
   }
 
@@ -65,10 +67,13 @@ export default function CourseDetailPage({ params }: PageProps) {
   const summary = courseSummary(catalog, course);
   const author = courseAuthor(catalog, course.author, viewer);
   const content = contentOf(catalog, course.contentId);
-  const photos = courseGallery(course.stops, course.entries, course.cover);
+  const notes = savedCourse ? savedCourse.entries : course.entries;
+  const photos = courseGallery(course.stops, notes, course.cover);
+  const visited = savedCourse ? course.stops.filter((stop) => courseVisits(savedCourse, visits).some((visit) => visit.placeId === stop.placeId)).length : 0;
+  const progress = course.stops.length ? Math.round((visited / course.stops.length) * 100) : 0;
 
   return (
-    <div className="pb-28">
+    <div className="pb-8">
       <div className="relative h-56 bg-[#d9e2ea]">
         <CoursePhotoReel photos={photos} label={course.title} />
         <button
@@ -80,6 +85,10 @@ export default function CourseDetailPage({ params }: PageProps) {
           <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
         </button>
       </div>
+
+      {(saveCounts[course.id] ?? 0) >= 1 && !savedCourse ? (
+        <p className="bg-[#f3eeff] py-3 text-center text-sm font-bold text-[#6f31f9]">이 코스를 {saveCounts[course.id]}명이 저장했어요</p>
+      ) : null}
 
       <div className="px-4 pt-4">
         {!course.published ? <p className="mb-3 rounded-lg bg-[#fff6e8] px-3 py-2 text-xs font-bold text-[#8a5a00]">비공개 코스입니다. 앱 목록에는 나오지 않습니다.</p> : null}
@@ -101,12 +110,16 @@ export default function CourseDetailPage({ params }: PageProps) {
         {course.links.map((link) => (
           <CourseLinkChip key={link} link={link} />
         ))}
+        {savedCourse ? (
+          <div className="mt-4">
+            <ProgressRate rate={progress} />
+          </div>
+        ) : (
+          <SaveCourseButton course={course} className="mt-4 flex h-12 w-full items-center justify-center rounded-xl text-base font-bold" />
+        )}
       </div>
 
-      <CourseItinerary catalog={catalog} dayCount={course.dayCount} stops={course.stops} entries={course.entries} visits={visits} />
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem-var(--keyboard-cover))] z-20 w-full bg-transparent px-4 py-3 md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
-        <SaveCourseButton course={course} className="flex h-12 w-full items-center justify-center rounded-xl text-base font-bold" />
-      </div>
+      <CourseItinerary catalog={catalog} dayCount={course.dayCount} stops={course.stops} entries={notes} visits={visits} />
     </div>
   );
 }

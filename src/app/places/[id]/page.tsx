@@ -30,7 +30,19 @@ function stampDate(date: string | null) {
 function VisitStamp({ date }: { date: string | null }) {
   return (
     <div className="relative mx-auto h-[168px] w-[168px] rotate-[14deg]">
-      <div className="absolute inset-2 rounded-full border-8 border-[#6f31f9] bg-white shadow-[0_8px_16px_rgba(23,25,26,0.14)]" />
+      <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 168 168" aria-hidden="true">
+        <defs>
+          <filter id="visit-stamp-edge" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="1.6" />
+          </filter>
+          <mask id="visit-stamp-outer">
+            <rect width="168" height="168" fill="white" />
+            <circle cx="84" cy="84" r="76" fill="black" />
+          </mask>
+        </defs>
+        <circle cx="84" cy="84" r="76" fill="none" stroke="#6f31f9" strokeWidth="8" filter="url(#visit-stamp-edge)" mask="url(#visit-stamp-outer)" />
+        <circle cx="84" cy="84" r="70" fill="#fff" stroke="#6f31f9" strokeWidth="12" />
+      </svg>
       <div className="relative flex h-full w-full flex-col items-center justify-center">
         <img src="/conpot-mark.png?v=2" alt="" className="h-14 w-14 object-contain" />
         <p className="mt-1 text-center text-[15px] font-bold leading-[1.15] text-[#6f31f9]">

@@ -93,7 +93,7 @@ function FeaturedCourse({ course, author, region, saved, visits, route }: { cour
         </Link>
         <p className="mt-2 flex items-center gap-0.5 text-sm font-bold">
           <MapPin />
-          <span className="truncate">{region} ·</span>
+          <span className="truncate text-[#5c6368]">{region} ·</span>
           <span className="shrink-0 text-[#6f31f9]">총 {course.stops.length}곳</span>
         </p>
         {saved ? (

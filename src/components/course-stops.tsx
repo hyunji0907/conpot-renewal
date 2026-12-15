@@ -45,7 +45,7 @@ export function CourseItinerary({
         ))}
       </div>
       <div className="relative mt-4 h-44 overflow-hidden bg-[#d9e2ea]">
-        <CourseRouteMap days={routeForStops(routeStops, (placeId) => placeOf(catalog, placeId))} interactive padding={MAP_PADDING} markerScale={8} />
+        <CourseRouteMap days={routeForStops(routeStops, (placeId) => placeOf(catalog, placeId))} interactive padding={MAP_PADDING} markerScale={12} />
       </div>
       <div className="flex flex-col gap-8 px-4 pb-4 pt-4">
         {visibleDays.map((day) => {

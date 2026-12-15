@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { CourseRouteMap, routeForStops } from '@/components/google-map';
-import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
+import { CreateCourseLink } from '@/components/create-course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
 import { MapPin, Photo, ProgressRate } from '@/components/photo';
 import { CourseCardSkeleton } from '@/components/skeleton';
-import { courseVisits, dropMissingStops, isSavedCourse, loadCourses, loadVisits, repairSavedCopy, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { courseVisits, discardEmptyDrafts, dropMissingStops, isSavedCourse, loadCourses, loadVisits, repairSavedCopy, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import { courseAuthor, courseOf, courseSummary, dominantRegion, knownPlaceIds, placeOf, publicCourses } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useViewer } from '@/lib/use-viewer';
@@ -34,7 +34,7 @@ function CourseCard({ title, region, count, href, author, image, progress, route
         </Link>
         <p className="mt-2 flex items-center gap-0.5 text-sm font-bold">
           <MapPin />
-          <span className="truncate">{region} ·</span>
+          <span className="truncate text-[#5c6368]">{region} ·</span>
           <span className="shrink-0 text-[#6f31f9]">{count}</span>
         </p>
         {progress === undefined && save ? (
@@ -65,14 +65,19 @@ function CoursesBody() {
   const published = publicCourses(catalog);
   const routeFor = (stops: { placeId: string; day: number; order: number }[]) => routeForStops(stops, (placeId) => placeOf(catalog, placeId));
   const [saved, setSaved] = useState<MyCourse[]>([]);
+  const [savedReady, setSavedReady] = useState(false);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
-  const created = viewer.signedIn ? saved.filter((course) => !isSavedCourse(course)) : [];
+  const [sort, setSort] = useState<'latest' | 'popular'>('latest');
+  const created = viewer.signedIn ? saved.filter((course) => !isSavedCourse(course) && !course.draft) : [];
+  const visible = saved.filter((course) => !course.draft);
 
   useEffect(() => {
     const load = () => {
       stampSavedCourses();
+      discardEmptyDrafts();
       setSaved(loadCourses());
       setVisits(loadVisits());
+      setSavedReady(true);
     };
     load();
     return subscribeCourses(load);
@@ -102,14 +107,18 @@ function CoursesBody() {
         </svg>
         코스명 검색
       </div>
-      <button type="button" className="mt-3 inline-flex h-9 items-center gap-1 rounded-full border border-[#e8eef2] px-3 text-sm font-bold text-[#464a4d]">
-        국가, 지역 선택
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+      {mine ? null : (
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={() => setSort('latest')} className={`h-9 rounded-full px-4 text-sm font-bold ${sort === 'latest' ? 'bg-[#6f31f9] text-white' : 'border border-[#e8eef2] bg-white'}`}>
+            최신순
+          </button>
+          <button type="button" onClick={() => setSort('popular')} className={`h-9 rounded-full px-4 text-sm font-bold ${sort === 'popular' ? 'bg-[#6f31f9] text-white' : 'border border-[#e8eef2] bg-white'}`}>
+            인기순
+          </button>
+        </div>
+      )}
 
-      {mine && !viewer.ready ? (
+      {mine && (!viewer.ready || (viewer.signedIn && !savedReady)) ? (
         <div className="mt-4 flex flex-col gap-4">
           <CourseCardSkeleton />
           <CourseCardSkeleton />
@@ -127,19 +136,16 @@ function CoursesBody() {
         </section>
       ) : null}
 
-      {mine && viewer.signedIn && saved.length === 0 ? (
+      {mine && viewer.signedIn && savedReady && visible.length === 0 ? (
         <section className="mt-10 text-center">
           <p className="text-lg font-bold">아직 담은 코스가 없어요.</p>
           <p className="mt-2 text-sm font-bold text-[#464a4d]">나만의 성지순례 지도를 제작해보세요.</p>
-          <CreateCourseLink className="mt-4 flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#6f31f9] text-base font-bold text-white">
-            <CreateCourseLabel />
-          </CreateCourseLink>
         </section>
       ) : null}
 
-      {mine && viewer.signedIn && saved.length > 0 ? (
+      {mine && viewer.signedIn && visible.length > 0 ? (
         <div className="mt-4 flex flex-col gap-4">
-          {saved.map((course) => {
+          {visible.map((course) => {
             const visited = course.stops.filter((stop) => courseVisits(course, visits).some((visit) => visit.placeId === stop.placeId)).length;
             const progress = course.stops.length ? Math.round((visited / course.stops.length) * 100) : 0;
             const region = dominantRegion(catalog, course.stops);
@@ -161,14 +167,12 @@ function CoursesBody() {
               />
             );
           })}
-          <CreateCourseLink className="flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#6f31f9] text-base font-bold text-white">
-            <CreateCourseLabel />
-          </CreateCourseLink>
         </div>
       ) : null}
 
-      {mine && viewer.signedIn && saved.length === 0 && published[0] ? (
+      {mine && viewer.signedIn && savedReady && visible.length === 0 && published[0] ? (
         <>
+          <div className="mt-8 -mx-4 h-4 bg-[#f3f5f7]" />
           <h2 className="mt-8 text-xl font-bold">처음이라면 이 코스부터</h2>
           <div className="mt-4 flex flex-col gap-4">
             {(() => {
@@ -246,6 +250,13 @@ function CoursesBody() {
           })}
         </div>
       )}
+      <div className="pointer-events-none fixed inset-x-0 bottom-14 z-30 h-0 md:left-1/2 md:right-auto md:w-full md:max-w-[360px] md:-translate-x-1/2">
+        <CreateCourseLink label="나만의 코스 만들기" className="pointer-events-auto absolute bottom-4 right-4 flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#6f31f9] text-white shadow-[0_8px_16px_rgba(111,49,249,0.28)]">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <path d="M14 6v16M6 14h16" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        </CreateCourseLink>
+      </div>
     </div>
   );
 }

@@ -47,11 +47,11 @@ export function CreateCourseLabel() {
   );
 }
 
-export function CreateCourseLink({ className, children }: { className?: string; children: React.ReactNode }) {
+export function CreateCourseLink({ className, children, label }: { className?: string; children: React.ReactNode; label?: string }) {
   const signedIn = useSignedIn();
   const press = className?.includes('bg-[#6f31f9]') ? 'transition-colors active:bg-[#5319c8]' : '';
   return (
-    <Link href={createCourseHref(signedIn)} className={`${className ?? ''} ${press}`}>
+    <Link href={createCourseHref(signedIn)} aria-label={label} className={`${className ?? ''} ${press}`}>
       {children}
     </Link>
   );

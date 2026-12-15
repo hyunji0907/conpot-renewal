@@ -2,13 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Photo, PlacePhotoCard, CourseRow } from '@/components/photo';
+import { Photo, PlacePhotoCard } from '@/components/photo';
 import { PlaceCardSkeleton, ProfileSkeleton } from '@/components/skeleton';
-import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
-import { routeForStops } from '@/components/google-map';
-import { bindViewerAccount, courseVisits, loadCourses, loadSavedPlaces, loadVisits, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
+import { bindViewerAccount, loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
 import { displayName, loadProfile, OPERATOR_EMAIL, publishOperatorProfile, saveProfile, type UserProfile } from '@/lib/profile-store';
-import { contentOf, courseOf, placeOf, placeThumbnail, regionOf } from '@/lib/catalog-view';
+import { contentOf, placeOf, placeThumbnail, regionOf } from '@/lib/catalog-view';
+import { authoredActivity, subscribePosts } from '@/lib/board-store';
 import { useCatalog } from '@/lib/use-catalog';
 import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
 import { logout } from '@/app/my/logout';
@@ -21,16 +20,24 @@ function readPhoto(file: File) {
   return compressImage(file, { maxEdge: 512 });
 }
 
-function SectionHeading({ children }: { children: string }) {
+function SectionHeading({ children, href }: { children: string; href: string }) {
   return (
     <div className="mt-6 flex items-center justify-between px-4">
       <h2 className="text-xl font-bold">{children}</h2>
-      <button type="button" className="flex h-8 w-8 items-center justify-center text-[#8b9399]" aria-label="더보기">
+      <Link href={href} className="flex h-8 w-8 items-center justify-center text-[#8b9399]" aria-label="더보기">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="m9 5 7 7-7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-      </button>
+      </Link>
     </div>
+  );
+}
+
+function ActivityIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0 text-[#464a4d]">
+      <path d="M6 6.5h12A1.5 1.5 0 0 1 19.5 8v7.2a1.5 1.5 0 0 1-1.5 1.5H9.2L5.5 20.2v-3.5H6A1.5 1.5 0 0 1 4.5 15.2V8A1.5 1.5 0 0 1 6 6.5Z" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
   );
 }
 
@@ -78,12 +85,12 @@ export default function MyPage() {
   const saveCounts = usePlaceSaveCounts();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
-  const [courses, setCourses] = useState<MyCourse[]>([]);
   const [account, setAccount] = useState<Account | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile>({ nickname: '', photo: '' });
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState('');
+  const [activity, setActivity] = useState({ posts: 0, comments: 0 });
   const photoRef = useRef<HTMLInputElement>(null);
   const accountRef = useRef<Account | null>(null);
   accountRef.current = account;
@@ -93,7 +100,6 @@ export default function MyPage() {
     const applyLocal = () => {
       setSavedIds(loadSavedPlaces());
       setVisits(loadVisits());
-      setCourses(loadCourses());
     };
     fetch('/api/auth/session')
       .then((response) => (response.ok ? response.json() : null))
@@ -105,7 +111,6 @@ export default function MyPage() {
           setProfile({ nickname: '', photo: '' });
           setSavedIds([]);
           setVisits([]);
-          setCourses([]);
           setSessionReady(true);
           return;
         }
@@ -123,7 +128,6 @@ export default function MyPage() {
         setAccount(null);
         setSavedIds([]);
         setVisits([]);
-        setCourses([]);
         setSessionReady(true);
       });
     const unsubscribe = subscribeCourses(() => {
@@ -135,6 +139,13 @@ export default function MyPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const name = account ? displayName(account, profile.nickname) : '';
+    const load = () => setActivity(authoredActivity(name));
+    load();
+    return subscribePosts(load);
+  }, [account, profile.nickname]);
+
   const saved = savedIds.flatMap((id) => {
     const place = placeOf(catalog, id);
     return place ? [place] : [];
@@ -143,12 +154,6 @@ export default function MyPage() {
   const visited = [...visits].reverse().flatMap((visit) => {
     const place = placeOf(catalog, visit.placeId);
     return place ? [{ place, date: visit.date }] : [];
-  });
-
-  const finished = courses.filter((course) => {
-    if (course.stops.length === 0) return false;
-    const done = new Set(courseVisits(course, visits).map((visit) => visit.placeId));
-    return course.stops.every((stop) => done.has(stop.placeId));
   });
 
   const nickname = displayName(account, profile.nickname);
@@ -185,7 +190,7 @@ export default function MyPage() {
   return (
     <div className="pb-28 pt-4">
       <div className="flex flex-col items-center">
-        <div className="h-16 w-16 overflow-hidden rounded-full bg-[#d9e2ea]">
+        <div className="h-16 w-16 overflow-hidden rounded-[20px] bg-[#d9e2ea]">
           <Photo seed={nickname} src={photo || undefined} alt="" />
         </div>
         {editingName ? (
@@ -207,23 +212,23 @@ export default function MyPage() {
             </button>
           </form>
         ) : (
-          <p className="mt-2 text-base font-bold">{nickname}</p>
+          <p className="mt-2 text-base font-bold text-[#464a4d]">{nickname}</p>
         )}
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-2.5 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
                 setDraftName(nickname);
                 setEditingName(true);
               }}
-              className="rounded-full border border-[#e8eef2] px-3 py-1.5 text-xs font-bold text-[#464a4d]"
+              className="flex h-6 items-center rounded-full border border-[#e8eef2] bg-white px-3 text-xs font-bold text-[#757b80]"
             >
               닉네임 변경
             </button>
             <button
               type="button"
               onClick={() => photoRef.current?.click()}
-              className="rounded-full border border-[#e8eef2] px-3 py-1.5 text-xs font-bold text-[#464a4d]"
+              className="flex h-6 items-center rounded-full border border-[#e8eef2] bg-white px-3 text-xs font-bold text-[#757b80]"
             >
               프로필 사진 변경
             </button>
@@ -251,7 +256,24 @@ export default function MyPage() {
             />
           </div>
       </div>
-      <SectionHeading>저장한 장소</SectionHeading>
+      <div className="mt-6 flex h-9 items-center px-4">
+        <p className="flex min-w-0 flex-1 items-center gap-1 text-xs font-bold text-[#464a4d]">
+          <ActivityIcon />
+          <span className="truncate">내가 작성한 글</span>
+          <span className="shrink-0 text-sm text-[#6f31f9]">{activity.posts}개</span>
+        </p>
+        <span className="mx-2 h-4 w-px shrink-0 bg-[#e8eef2]" />
+        <p className="flex min-w-0 flex-1 items-center gap-1 text-xs font-bold text-[#464a4d]">
+          <ActivityIcon />
+          <span className="truncate">내가 작성한 댓글</span>
+          <span className="shrink-0 text-sm text-[#6f31f9]">{activity.comments}개</span>
+        </p>
+      </div>
+      <div className="mx-4 mt-3 flex h-[79px] flex-col justify-center rounded-[20px] bg-[linear-gradient(90deg,#8650ff_0%,#6f31f9_100%)] px-4 text-white">
+        <p className="text-sm font-bold leading-5">나는 몇 위일까?</p>
+        <p className="mt-1 text-lg font-bold leading-[23px]">완주한 코스 모아보기</p>
+      </div>
+      <SectionHeading href="/my/saved">저장한 장소</SectionHeading>
       {!catalog && savedIds.length > 0 ? (
         <PlaceStrip>
           {savedIds.slice(0, 4).map((id) => (
@@ -277,14 +299,7 @@ export default function MyPage() {
       ) : (
         <p className="px-4 pt-3 text-sm font-bold text-[#8b9399]">저장한 장소가 없어요.</p>
       )}
-      {saved.length > 0 ? (
-        <div className="px-4">
-          <CreateCourseLink className="mt-4 flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#6f31f9] text-base font-bold text-white">
-            <CreateCourseLabel />
-          </CreateCourseLink>
-        </div>
-      ) : null}
-      <SectionHeading>방문 인증 완료</SectionHeading>
+      <SectionHeading href="/my/visits">방문 인증 완료</SectionHeading>
       {!catalog && visits.length > 0 ? (
         <PlaceStrip>
           {visits.slice(0, 4).map((visit) => (
@@ -310,24 +325,6 @@ export default function MyPage() {
       ) : (
         <p className="px-4 pt-3 text-sm font-bold text-[#8b9399]">방문 인증한 장소가 없어요.</p>
       )}
-      <SectionHeading>완주한 코스</SectionHeading>
-      {finished.length > 0 ? (
-        <div className="mt-3 flex flex-col gap-4 px-4">
-          {finished.map((course) => {
-            const source = course.sourceId ? courseOf(catalog, course.sourceId) : null;
-            return (
-              <CourseRow
-                key={course.id}
-                href={`/courses/mine/${course.id}`}
-                title={course.title || '제목 없는 코스'}
-                author={source?.author || nickname}
-                cover={course.cover || source?.cover}
-                route={routeForStops(course.stops, (placeId) => placeOf(catalog, placeId))}
-              />
-            );
-          })}
-        </div>
-      ) : null}
       <div className="px-4 pt-10">
         {account.email === OPERATOR_EMAIL ? (
           <Link href="/admin" className="mb-3 flex h-12 w-full items-center justify-center rounded-xl border border-[#6f31f9] text-base font-bold text-[#6f31f9]">

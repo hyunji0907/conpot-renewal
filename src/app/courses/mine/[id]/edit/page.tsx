@@ -5,13 +5,35 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LinkIcon, courseLinkHref } from '@/components/course-link';
 import { EditorSkeleton } from '@/components/skeleton';
-import { createCourseId, getCourse, saveCourseMeta } from '@/lib/course-store';
+import { createCourseId, deleteCourse, getCourse, saveCourseMeta } from '@/lib/course-store';
 import { compressImage } from '@/lib/compress-image';
 
 type PageProps = { params: Promise<{ id: string }> };
 
 function readPhoto(file: File) {
   return compressImage(file);
+}
+
+function IntroField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder="어떤 코스인지 소개해주세요."
+      className="mt-1 min-h-10 w-full resize-none overflow-hidden rounded-xl border border-[#e8eef2] px-3 py-2 text-base font-bold leading-6 outline-none placeholder:text-[#a4adb2]"
+    />
+  );
 }
 
 const DAYS = ['1일', '2일', '3일', '4일', '5일', '6일', '7일'];
@@ -172,22 +194,31 @@ export default function CourseEditPage({ params }: PageProps) {
   if (!ready) return <EditorSkeleton />;
 
   return (
-    <div className="px-4 pb-28 pt-4">
-      <div className="flex items-center justify-between">
-        <Link href="/courses?tab=mine" className="text-base font-bold text-[#464a4d]" aria-label="뒤로">
+    <div className="pb-8">
+      <div className="relative flex h-12 items-center px-4">
+        <Link
+          href="/courses?tab=mine"
+          className="relative z-10 text-lg font-bold text-[#17191a]"
+          aria-label="뒤로"
+          onClick={() => {
+            const course = id === 'new' ? null : getCourse(id);
+            if (course?.draft) deleteCourse(id);
+          }}
+        >
           ←
         </Link>
-        <h1 className="text-base font-bold text-[#464a4d]">코스 편집</h1>
+        <h1 className="absolute inset-x-14 truncate text-center text-base font-bold text-[#17191a]">코스 편집</h1>
         <button
           type="button"
-          className="text-base font-bold text-[#6f31f9]"
-          onClick={() => router.push(`/courses/mine/${persist()}`)}
+          className="relative z-10 ml-auto text-base font-bold text-[#6f31f9]"
+          onClick={() => router.push(`/courses/mine/${persist()}/edit/days`)}
         >
-          저장
+          다음
         </button>
       </div>
 
-      <p className="mt-5 text-xs font-bold text-[#464a4d]">대표 이미지 설정 (선택)</p>
+      <div className="px-4">
+      <p className="mt-1 text-xs font-bold text-[#464a4d]">대표 이미지 설정 (선택)</p>
       <button type="button" onClick={() => coverRef.current?.click()} className="mt-2 block h-[92px] w-[158px] overflow-hidden rounded-xl bg-[#d9e2ea]">
         {cover ? <img src={cover} alt="대표 이미지" className="h-full w-full object-cover" /> : null}
       </button>
@@ -210,7 +241,7 @@ export default function CourseEditPage({ params }: PageProps) {
       </label>
       <label className="mt-4 block text-xs font-bold text-[#464a4d]">
         코스 소개 (선택)
-        <input value={intro} onChange={(event) => setIntro(event.target.value)} className="mt-1 h-10 w-full rounded-xl border border-[#e8eef2] px-3 text-base font-bold outline-none placeholder:text-[#a4adb2]" placeholder="어떤 코스인지 소개해주세요." />
+        <IntroField value={intro} onChange={setIntro} />
       </label>
 
       <p className="mt-4 text-xs font-bold text-[#464a4d]">기간 선택</p>
@@ -218,15 +249,6 @@ export default function CourseEditPage({ params }: PageProps) {
 
       <p className="mt-4 text-xs font-bold text-[#464a4d]">참고 링크 (선택)</p>
       <ReferenceLinks links={links} onChange={setLinks} />
-
-      <div className="fixed inset-x-0 bottom-[calc(4rem-var(--keyboard-cover))] w-full px-4 md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2">
-        <button
-          type="button"
-          onClick={() => router.push(`/courses/mine/${persist()}/edit/days`)}
-          className="flex h-12 w-full items-center justify-center rounded-xl bg-[#6f31f9] text-base font-bold text-white transition-colors active:bg-[#5319c8]"
-        >
-          다음 단계로 가기
-        </button>
       </div>
     </div>
   );

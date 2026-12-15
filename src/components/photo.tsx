@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { CourseRouteMap, type RouteDay } from '@/components/google-map';
 
-export function MapPin() {
+export function MapPin({ className = 'text-[#8b9399]' }: { className?: string }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0 text-[#8b9399]">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
       <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
       <circle cx="12" cy="10" r="2.2" stroke="currentColor" strokeWidth="1.8" />
     </svg>
@@ -54,6 +54,7 @@ export function PlacePhotoCard({
   region,
   tagAboveName = false,
   largeRank = false,
+  className = 'w-[150px] shrink-0',
 }: {
   href: string;
   seed: string;
@@ -67,9 +68,10 @@ export function PlacePhotoCard({
   region?: string;
   tagAboveName?: boolean;
   largeRank?: boolean;
+  className?: string;
 }) {
   return (
-    <Link href={href} className="w-[150px] shrink-0">
+    <Link href={href} className={className}>
       <div className="relative h-[214px] overflow-hidden rounded-xl bg-[#d9e2ea]">
         <Photo seed={seed} src={src} alt={name} />
         {rank ? (
@@ -88,15 +90,15 @@ export function PlacePhotoCard({
       <div className={`flex flex-col gap-1 ${tag && tagAboveName ? 'mt-1' : 'mt-2'}`}>
         <p className="truncate text-base font-bold leading-none">{name}</p>
         {region ? (
-          <p className="flex items-center gap-0.5 text-xs font-bold leading-none text-[#464a4d]">
-            <MapPin />
+          <p className="flex items-center gap-0.5 text-xs font-bold leading-none text-[#5c6368]">
+            <MapPin className="text-[#5c6368]" />
             <span className="truncate">{region}</span>
           </p>
         ) : null}
         {saves || score ? (
-          <p className="text-sm font-bold leading-none text-[#464a4d]">
+          <p className="text-sm font-bold leading-none text-[#5c6368]">
             {saves ? <>{saves} </> : null}
-            {score ? <span className="text-xs text-[#757b80]">★ {score}</span> : null}
+            {score ? <span className="text-xs">★ {score}</span> : null}
           </p>
         ) : null}
       </div>

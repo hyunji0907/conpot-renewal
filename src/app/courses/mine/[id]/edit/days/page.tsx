@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
 import { AddPhotoButton } from '@/components/photo';
-import { emptyEntry, dropMissingStops, getCourse, placeRating, removeStop, reorderDay, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
+import { commitCourse, emptyEntry, dropMissingStops, getCourse, placeRating, removeStop, reorderDay, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
 import { isRegisteredPlace, knownPlaceIds, placeOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useSheetHandoff } from '@/lib/sheet-motion';
@@ -249,12 +249,19 @@ export default function CourseDaysPage({ params }: PageProps) {
           ←
         </button>
         <p className="absolute inset-x-14 truncate text-center text-base font-bold text-[#17191a]">{course?.title || '내 코스'}</p>
-        <button type="button" onClick={() => router.push(`/courses/mine/${id}`)} className="relative z-10 ml-auto text-base font-bold text-[#6f31f9]">
+        <button
+          type="button"
+          onClick={() => {
+            commitCourse(id);
+            router.push(`/courses/mine/${id}`);
+          }}
+          className="relative z-10 ml-auto text-base font-bold text-[#6f31f9]"
+        >
           저장
         </button>
       </div>
       <div ref={containerRef} className="relative min-h-0 flex-1 bg-[#d9e2ea]">
-      {routeDays.length ? <CourseRouteMap days={routeDays} interactive padding={mapPadding} /> : null}
+      <CourseRouteMap days={routeDays} interactive padding={mapPadding} />
       <section
         ref={sheetRef}
         className={`absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-[20px] bg-white ${motion ? 'transition-[height] duration-300 ease-out' : ''}`}

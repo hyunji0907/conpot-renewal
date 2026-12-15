@@ -255,14 +255,14 @@ export default function MapPage() {
                     <Photo seed={place.id} src={placeThumbnail(place)} alt={place.name} />
                   </div>
                   <div className="min-w-0">
-                    <p className="flex items-center gap-0.5 text-sm font-bold text-[#464a4d]">
-                      <MapPin />
+                    <p className="flex items-center gap-0.5 text-sm font-bold text-[#5c6368]">
+                      <MapPin className="text-[#5c6368]" />
                       {regionOf(catalog, place.regionId)?.label}
                     </p>
                     <p className="truncate text-base font-bold">{place.name}</p>
-                    <p className="text-sm font-bold leading-none text-[#464a4d]">
+                    <p className="text-sm font-bold leading-none text-[#5c6368]">
                       저장 {saveCounts[place.id] ?? 0}{' '}
-                      <span className="text-xs text-[#757b80]">
+                      <span className="text-xs">
                         ★{' '}
                         {placeRating(place.id, {
                           includePersonal: viewer.signedIn,

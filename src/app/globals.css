@@ -51,6 +51,7 @@ body {
 .conpot-pin-label {
   paint-order: stroke fill;
   -webkit-text-stroke: 3px #fff;
+  transform: translateX(50%);
 }
 
 .gm-err-container {

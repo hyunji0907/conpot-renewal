@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { loadCourses, saveCourseCopy, subscribeCourses, type CourseStop, type PlaceEntry } from '@/lib/course-store';
+import { noteCourseSaveChange } from '@/lib/course-save-counts';
+import { loadCourses, publishCourseSaves, saveCourseCopy, subscribeCourses, type CourseStop, type PlaceEntry } from '@/lib/course-store';
 
 function savedAlready(sourceId: string) {
   return loadCourses().some((course) => course.sourceId === sourceId);
@@ -82,6 +83,9 @@ export function SaveCourseButton({
         }
         saveCourseCopy(course);
         setSaved(true);
+        noteCourseSaveChange(course.id, true);
+        const body = await publishCourseSaves();
+        if (!body?.counts) noteCourseSaveChange(course.id, false);
       }}
     >
       {visibleSaved ? '저장됨' : '이 코스 저장하기'}
