@@ -73,7 +73,7 @@ export function publicCatalogBody() {
   return current().body;
 }
 
-export function mediaSource(key: string[]) {
+export function mediaSource(key: string[]): { data: string } | { redirect: string } | null {
   const value = findMedia(current().catalog, key);
   if (!value) return null;
   if (value.startsWith('data:')) return { data: value };
