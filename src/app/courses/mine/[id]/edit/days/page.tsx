@@ -11,6 +11,7 @@ import { useCatalog } from '@/lib/use-catalog';
 import { useSlidingIndicator } from '@/components/tab-indicator';
 import { useSheetHandoff } from '@/lib/sheet-motion';
 import { compressImage } from '@/lib/compress-image';
+import { slideAway } from '@/lib/slide-away';
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -279,7 +280,7 @@ export default function CourseDaysPage({ params }: PageProps) {
   return (
     <div className="relative -mb-16 flex h-[calc(100dvh-56px+var(--keyboard-cover))] flex-col overflow-hidden bg-white">
       <div className="relative flex h-12 shrink-0 items-center bg-white px-4">
-        <button type="button" onClick={() => router.push(`/courses/mine/${id}/edit`)} className="relative z-10 text-lg font-bold text-[#17191a]" aria-label="뒤로">
+        <button type="button" onClick={() => slideAway(() => router.push(`/courses/mine/${id}/edit`))} className="relative z-10 text-lg font-bold text-[#17191a]" aria-label="뒤로">
           ←
         </button>
         <p className="absolute inset-x-14 truncate text-center text-base font-bold text-[#17191a]">{course?.title || '내 코스'}</p>

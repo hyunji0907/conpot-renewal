@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { slideAway } from '@/lib/slide-away';
 
 export const BOARD_CATEGORIES = ['전체', '장소 찾기', '장소 제보', '장소 신청'] as const;
 
@@ -9,7 +10,7 @@ export type BoardCategory = (typeof BOARD_CATEGORIES)[number];
 export function BoardBackButton() {
   const router = useRouter();
   return (
-    <button type="button" onClick={() => router.back()} className="flex h-12 w-12 items-center justify-center text-[#17191a]" aria-label="뒤로">
+    <button type="button" onClick={() => slideAway(() => router.back())} className="flex h-12 w-12 items-center justify-center text-[#17191a]" aria-label="뒤로">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>

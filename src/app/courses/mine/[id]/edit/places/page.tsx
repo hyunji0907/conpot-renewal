@@ -11,6 +11,7 @@ import { saveGeneralPlace } from '@/lib/general-places';
 import type { Place } from '@/lib/catalog';
 import { useCatalog } from '@/lib/use-catalog';
 import { useSheetHandoff } from '@/lib/sheet-motion';
+import { slideAway } from '@/lib/slide-away';
 
 type PageProps = { params: Promise<{ id: string }> };
 type GooglePlace = { placeId: string; name: string; address: string };
@@ -190,7 +191,7 @@ export default function AddPlacePage({ params }: PageProps) {
   return (
     <div className="relative -mb-16 flex h-[calc(100dvh-56px+var(--keyboard-cover))] flex-col overflow-hidden bg-white">
       <div className="relative flex h-12 shrink-0 items-center bg-white px-4">
-        <Link href={`/courses/mine/${id}/edit/days`} className="relative z-10 text-lg font-bold text-[#17191a]" aria-label="뒤로">
+        <Link href={`/courses/mine/${id}/edit/days`} className="relative z-10 text-lg font-bold text-[#17191a]" aria-label="뒤로" onClick={(event) => { event.preventDefault(); slideAway(() => router.push(`/courses/mine/${id}/edit/days`)); }}>
           ←
         </Link>
         <p className="absolute inset-x-14 truncate text-center text-base font-bold text-[#17191a]">{course?.title || '내 코스'}</p>

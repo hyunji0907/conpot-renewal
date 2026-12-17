@@ -56,20 +56,29 @@ const keepKeyboardInFront = `(function(){
   var baseHeight = window.innerHeight;
   var baseWidth = window.innerWidth;
   var apply = function () {
-    var height = window.innerHeight;
-    var width = window.innerWidth;
-    var widthChanged = Math.abs(width - baseWidth) > 40;
-    var lost = baseHeight - height;
-    if (!widthChanged && lost > 140) {
-      root.style.setProperty('--keyboard-cover', lost + 'px');
-      return;
+    var viewport = window.visualViewport;
+    var cover = 0;
+    if (viewport) {
+      cover = window.innerHeight - viewport.offsetTop - viewport.height;
+    } else {
+      var height = window.innerHeight;
+      var width = window.innerWidth;
+      var widthChanged = Math.abs(width - baseWidth) > 40;
+      var lost = baseHeight - height;
+      if (!widthChanged && lost > 140) cover = lost;
+      else {
+        baseHeight = height;
+        baseWidth = width;
+      }
     }
-    baseHeight = height;
-    baseWidth = width;
-    root.style.setProperty('--keyboard-cover', '0px');
+    root.style.setProperty('--keyboard-cover', (cover > 140 ? Math.round(cover) : 0) + 'px');
   };
   apply();
   window.addEventListener('resize', apply);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', apply);
+    window.visualViewport.addEventListener('scroll', apply);
+  }
 })();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -7,6 +7,7 @@ import { LinkIcon, courseLinkHref } from '@/components/course-link';
 import { EditorSkeleton } from '@/components/skeleton';
 import { createCourseId, deleteCourse, getCourse, saveCourseMeta } from '@/lib/course-store';
 import { compressImage } from '@/lib/compress-image';
+import { slideAway } from '@/lib/slide-away';
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -200,9 +201,11 @@ export default function CourseEditPage({ params }: PageProps) {
           href="/courses?tab=mine"
           className="relative z-10 text-lg font-bold text-[#17191a]"
           aria-label="뒤로"
-          onClick={() => {
+          onClick={(event) => {
             const course = id === 'new' ? null : getCourse(id);
             if (course?.draft) deleteCourse(id);
+            event.preventDefault();
+            slideAway(() => router.push('/courses?tab=mine'));
           }}
         >
           ←

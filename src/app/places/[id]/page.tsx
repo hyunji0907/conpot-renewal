@@ -17,6 +17,7 @@ import { youtubeId, youtubeThumbnail } from '@/lib/video';
 import { useCatalog } from '@/lib/use-catalog';
 import { useViewer } from '@/lib/use-viewer';
 import { useSignedIn } from '@/components/create-course-link';
+import { slideAway } from '@/lib/slide-away';
 
 type PageProps = { params: Promise<{ id: string }> };
 type AutoTransit = PlaceTransit;
@@ -247,7 +248,7 @@ export default function PlacePage({ params }: PageProps) {
       <div className="relative">
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={() => slideAway(() => router.back())}
           className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a] shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
           aria-label="뒤로"
         >

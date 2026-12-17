@@ -265,7 +265,7 @@ export default function HomePage() {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[linear-gradient(to_top,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.62)_58%,transparent_100%)]" />
         <div className="absolute inset-x-4 bottom-[18px]">
           <CreateCourseLink className="block text-center">
-            <span className={`${vitroInspire.className} inline-block bg-gradient-to-b from-white to-[#e4d4ff] bg-clip-text text-[28px] font-normal leading-[1.35] text-transparent`}>
+            <span className={`${vitroInspire.className} inline-block bg-gradient-to-b from-white to-[#e4d4ff] bg-clip-text text-[35px] font-normal leading-[1.25] text-transparent`}>
               나만의 콘텐츠
               <br />
               성지순례 코스 만들기

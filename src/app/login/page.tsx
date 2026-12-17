@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { auth, signIn } from '@/auth';
 import { missingAuthEnv } from '@/lib/auth-env';
 import { LoginButtons } from '@/app/login/login-buttons';
+import { SlideLink } from '@/lib/slide-away';
 
 const PROVIDERS = [
   { id: 'naver', label: '네이버로 로그인', className: 'bg-[#00d03f] text-white' },
@@ -37,9 +38,9 @@ export default async function LoginPage({
   return (
     <div className="flex min-h-screen flex-col">
       <header className="relative flex h-12 items-center justify-between px-3">
-        <Link href="/" className="text-base font-bold text-[#464a4d]" aria-label="뒤로">
+        <SlideLink href="/" className="text-base font-bold text-[#464a4d]" aria-label="뒤로">
           ←
-        </Link>
+        </SlideLink>
         <p className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-base font-bold text-[#464a4d]">콘팟 l CONPOT</p>
         <Link href="/" className="text-base font-bold text-[#6f31f9]">
           둘러보기

@@ -9,12 +9,15 @@ import { loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '
 import { useCatalog } from '@/lib/use-catalog';
 import { usePlaceSaveCounts } from '@/lib/use-place-save-counts';
 import { useViewer } from '@/lib/use-viewer';
+import { slideAway } from '@/lib/slide-away';
+import { useRouter } from 'next/navigation';
 
 export function PlaceCollection({ kind }: { kind: 'saved' | 'visits' }) {
   const title = kind === 'saved' ? '저장한 장소' : '방문 인증 완료';
   const { catalog } = useCatalog();
   const saveCounts = usePlaceSaveCounts();
   const viewer = useViewer();
+  const router = useRouter();
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [visits, setVisits] = useState<PlaceVisit[]>([]);
 
@@ -42,7 +45,7 @@ export function PlaceCollection({ kind }: { kind: 'saved' | 'visits' }) {
   return (
     <div className="pb-6">
       <div className="relative flex h-12 items-center px-4">
-        <Link href="/my" className="relative z-10 flex h-8 w-8 items-center justify-center text-[#17191a]" aria-label="뒤로">
+        <Link href="/my" className="relative z-10 flex h-8 w-8 items-center justify-center text-[#17191a]" aria-label="뒤로" onClick={(event) => { event.preventDefault(); slideAway(() => router.push('/my')); }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="m15 5-7 7 7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

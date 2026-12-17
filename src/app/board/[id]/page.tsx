@@ -158,7 +158,7 @@ export default function BoardPostPage({ params }: { params: Promise<{ id: string
   const meta = post ? (post.category === '전체' ? postedAgo(post.createdAt) : `${post.category}ㅣ${postedAgo(post.createdAt)}`) : '';
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col">
+    <div className="flex min-h-[calc(100dvh-4rem)] flex-col pb-14">
       <div className="relative flex h-12 items-center border-b border-[#e8eef2] bg-white">
         <BoardBackButton />
         {post ? <h1 className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-sm font-medium text-black">{post.category}</h1> : null}
@@ -228,7 +228,7 @@ export default function BoardPostPage({ params }: { params: Promise<{ id: string
       <div className="flex-1" />
       {post ? (
         <form
-          className="sticky bottom-14 z-20 border-t border-[#e8eef2] bg-white px-2 py-1.5"
+          className="fixed inset-x-0 bottom-[max(3.5rem,var(--keyboard-cover))] z-30 border-t border-[#e8eef2] bg-white px-2 py-1.5 md:left-1/2 md:right-auto md:max-w-[360px] md:-translate-x-1/2"
           onSubmit={(event) => {
             event.preventDefault();
             void sendComment();

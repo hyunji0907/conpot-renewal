@@ -7,6 +7,7 @@ import { CourseRowSkeleton } from '@/components/skeleton';
 import { courseAuthor, courseUpdatedLabel, placeOf, publicCourses } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useViewer } from '@/lib/use-viewer';
+import { slideAway } from '@/lib/slide-away';
 
 export default function MoreCoursesPage() {
   const router = useRouter();
@@ -17,7 +18,7 @@ export default function MoreCoursesPage() {
   return (
     <div className="pb-6">
       <div className="flex h-14 items-center px-3">
-        <button type="button" onClick={() => router.back()} className="text-base font-bold" aria-label="뒤로">
+        <button type="button" onClick={() => slideAway(() => router.back())} className="text-base font-bold" aria-label="뒤로">
           ←
         </button>
       </div>

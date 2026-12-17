@@ -13,6 +13,7 @@ import { courseVisits, loadCourses, loadVisits, publishCourseSaves, subscribeCou
 import { useCatalog } from '@/lib/use-catalog';
 import { useCourseSaveCounts } from '@/lib/use-course-save-counts';
 import { useViewer } from '@/lib/use-viewer';
+import { slideAway } from '@/lib/slide-away';
 
 type PageProps = { params: Promise<{ id: string }> };
 
@@ -56,7 +57,7 @@ export default function CourseDetailPage({ params }: PageProps) {
   if (!course) {
     return (
       <div className="px-4 pt-4">
-        <button type="button" onClick={() => router.push('/courses')} className="mb-8 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a]" aria-label="뒤로">
+        <button type="button" onClick={() => slideAway(() => router.push('/courses'))} className="mb-8 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a]" aria-label="뒤로">
           <span className="text-lg font-bold leading-none" aria-hidden="true">←</span>
         </button>
         <p className="text-center text-lg font-bold">코스를 찾지 못했습니다.</p>
@@ -79,7 +80,7 @@ export default function CourseDetailPage({ params }: PageProps) {
         <CoursePhotoReel photos={photos} label={course.title} />
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={() => slideAway(() => router.back())}
           className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17191a] shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
           aria-label="뒤로"
         >
