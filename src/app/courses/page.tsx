@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { CourseRouteMap, routeForStops } from '@/components/google-map';
 import { CreateCourseLink } from '@/components/create-course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
-import { MapPin, Photo, ProgressRate } from '@/components/photo';
+import { MapPin, Photo, PhotoBatch, ProgressRate } from '@/components/photo';
 import { CourseCardSkeleton } from '@/components/skeleton';
 import { courseVisits, discardEmptyDrafts, dropMissingStops, isSavedCourse, loadCourses, loadVisits, repairSavedCopy, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import { courseAuthor, courseOf, courseSummary, dominantRegion, knownPlaceIds, placeOf, publicCourses } from '@/lib/catalog-view';
@@ -16,8 +16,15 @@ import { useViewer } from '@/lib/use-viewer';
 const CARD_PADDING = { top: 16, right: 16, bottom: 16, left: 16 };
 
 function CourseCard({ title, region, count, href, author, image, progress, route = [], cover, save, kind }: { title: string; region: string; count: string; href: string; author: string; image?: string; progress?: number; route?: ReturnType<typeof routeForStops>; cover?: string; save?: { id: string; title: string; intro: string; dayCount: number; links: string[]; cover: string; stops: { placeId: string; day: number; order: number }[]; entries: Record<string, { rating: number; description: string; tips: string[]; photos: string[] }> }; kind?: 'created' | 'saved' }) {
+  const router = useRouter();
   return (
-    <article className="overflow-hidden rounded-[20px] border border-[#e8eef2]">
+    <article
+      className="press-wash cursor-pointer overflow-hidden rounded-[20px] border border-[#e8eef2]"
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('button, a')) return;
+        router.push(href);
+      }}
+    >
       <div className="relative h-40 bg-[#d9e2ea]">
         {cover ? <Photo src={cover} alt={title} /> : <CourseRouteMap days={route} markerScale={8} padding={CARD_PADDING} />}
       </div>
@@ -92,11 +99,16 @@ function CoursesBody() {
 
   return (
     <div className="px-4 pb-8 pt-3">
-      <div className="flex h-10 rounded-[9px] bg-black/5 p-0.5 text-sm font-bold">
-        <Link href="/courses" className={`flex flex-1 items-center justify-center rounded-lg ${mine ? '' : 'border border-[#e8eef2] bg-white'}`}>
+      <div className="relative flex h-10 rounded-[9px] bg-black/5 p-0.5 text-sm font-bold">
+        <span
+          aria-hidden
+          className="tab-indicator-slide pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-lg border border-[#e8eef2] bg-white"
+          style={{ transform: `translateX(${mine ? '100%' : '0'})` }}
+        />
+        <Link href="/courses" className="relative z-10 flex flex-1 items-center justify-center rounded-lg">
           사용자 코스
         </Link>
-        <Link href="/courses?tab=mine" className={`flex flex-1 items-center justify-center rounded-lg ${mine ? 'border border-[#e8eef2] bg-white' : ''}`}>
+        <Link href="/courses?tab=mine" className="relative z-10 flex flex-1 items-center justify-center rounded-lg">
           내 코스
         </Link>
       </div>
@@ -109,10 +121,10 @@ function CoursesBody() {
       </div>
       {mine ? null : (
         <div className="mt-3 flex gap-2">
-          <button type="button" onClick={() => setSort('latest')} className={`h-9 rounded-full px-4 text-sm font-bold ${sort === 'latest' ? 'bg-[#6f31f9] text-white' : 'border border-[#e8eef2] bg-white'}`}>
+          <button type="button" onClick={() => setSort('latest')} className={`h-9 rounded-full px-4 text-sm font-bold ${sort === 'latest' ? 'bg-[#6f31f9] text-white' : 'press-wash border border-[#e8eef2] bg-white'}`}>
             최신순
           </button>
-          <button type="button" onClick={() => setSort('popular')} className={`h-9 rounded-full px-4 text-sm font-bold ${sort === 'popular' ? 'bg-[#6f31f9] text-white' : 'border border-[#e8eef2] bg-white'}`}>
+          <button type="button" onClick={() => setSort('popular')} className={`h-9 rounded-full px-4 text-sm font-bold ${sort === 'popular' ? 'bg-[#6f31f9] text-white' : 'press-wash border border-[#e8eef2] bg-white'}`}>
             인기순
           </button>
         </div>
@@ -144,6 +156,16 @@ function CoursesBody() {
       ) : null}
 
       {mine && viewer.signedIn && visible.length > 0 ? (
+        <PhotoBatch
+          fallback={
+            <div className="mt-4 flex flex-col gap-4">
+              <CourseCardSkeleton />
+              <CourseCardSkeleton />
+              <CourseCardSkeleton />
+            </div>
+          }
+          watchKey={visible.map((course) => course.id).join()}
+        >
         <div className="mt-4 flex flex-col gap-4">
           {visible.map((course) => {
             const visited = course.stops.filter((stop) => courseVisits(course, visits).some((visit) => visit.placeId === stop.placeId)).length;
@@ -168,6 +190,7 @@ function CoursesBody() {
             );
           })}
         </div>
+        </PhotoBatch>
       ) : null}
 
       {mine && viewer.signedIn && savedReady && visible.length === 0 && published[0] ? (
@@ -206,6 +229,16 @@ function CoursesBody() {
       ) : published.length === 0 && created.length === 0 ? (
         <p className="mt-10 text-center text-sm font-bold text-[#8b9399]">아직 공개된 코스가 없어요.</p>
       ) : (
+        <PhotoBatch
+          fallback={
+            <div className="mt-4 flex flex-col gap-4">
+              <CourseCardSkeleton />
+              <CourseCardSkeleton />
+              <CourseCardSkeleton />
+            </div>
+          }
+          watchKey={[...created, ...published].map((course) => course.id).join()}
+        >
         <div className="mt-4 flex flex-col gap-4">
           {created.map((course) => {
             const visited = course.stops.filter((stop) => courseVisits(course, visits).some((visit) => visit.placeId === stop.placeId)).length;
@@ -249,6 +282,7 @@ function CoursesBody() {
             );
           })}
         </div>
+        </PhotoBatch>
       )}
       <div className="pointer-events-none fixed inset-x-0 bottom-14 z-30 h-0 md:left-1/2 md:right-auto md:w-full md:max-w-[360px] md:-translate-x-1/2">
         <CreateCourseLink label="나만의 코스 만들기" className="pointer-events-auto absolute bottom-4 right-4 flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#6f31f9] text-white shadow-[0_8px_16px_rgba(111,49,249,0.28)]">

@@ -7,7 +7,7 @@ import { LoginButtons } from '@/app/login/login-buttons';
 const PROVIDERS = [
   { id: 'naver', label: '네이버로 로그인', className: 'bg-[#00d03f] text-white' },
   { id: 'kakao', label: '카카오로 3초만에 시작하기', className: 'bg-[#fae100] text-[#212121]' },
-  { id: 'google', label: '구글로 로그인', className: 'border border-[#e8eef2] bg-white text-[#17191a]' },
+  { id: 'google', label: '구글로 로그인', className: 'press-wash border border-[#e8eef2] bg-white text-[#17191a]' },
 ] as const;
 
 async function startLogin(redirectTo: string, formData: FormData) {

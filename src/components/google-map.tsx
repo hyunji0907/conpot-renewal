@@ -312,7 +312,7 @@ export function GoogleMapView({
   }, [ready, selectedId]);
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0 z-0 isolate">
       <div ref={containerRef} className="h-full w-full" />
       {error ? <p className="absolute inset-x-6 top-24 rounded-xl bg-white px-3 py-2 text-sm font-bold text-[#d92d20] shadow">{error}</p> : null}
     </div>
@@ -514,7 +514,7 @@ export function CourseRouteMap({
   }, [paddingKey, ready]);
 
   return (
-    <div className="absolute inset-0 isolate overflow-hidden">
+    <div className={`absolute inset-0 isolate overflow-hidden ${interactive ? '' : 'pointer-events-none'}`}>
       <div ref={containerRef} className="h-full w-full" />
       {error && markerScale >= 9 ? <p className="absolute inset-x-3 top-3 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#d92d20] shadow">{error}</p> : null}
     </div>

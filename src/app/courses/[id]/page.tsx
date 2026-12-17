@@ -6,7 +6,7 @@ import { CoursePhotoReel, courseGallery } from '@/components/course-cover';
 import { CourseItinerary } from '@/components/course-stops';
 import { CourseLinkChip } from '@/components/course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
-import { MapPin, Photo, ProgressRate } from '@/components/photo';
+import { MapPin, Photo, PhotoBatch, ProgressRate } from '@/components/photo';
 import { CourseDetailSkeleton } from '@/components/skeleton';
 import { contentOf, courseAuthor, courseOf, courseSummary } from '@/lib/catalog-view';
 import { courseVisits, loadCourses, loadVisits, publishCourseSaves, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
@@ -73,6 +73,7 @@ export default function CourseDetailPage({ params }: PageProps) {
   const progress = course.stops.length ? Math.round((visited / course.stops.length) * 100) : 0;
 
   return (
+    <PhotoBatch fallback={<CourseDetailSkeleton />} watchKey={photos.join('\n')}>
     <div className="pb-8">
       <div className="relative h-56 bg-[#d9e2ea]">
         <CoursePhotoReel photos={photos} label={course.title} />
@@ -121,5 +122,6 @@ export default function CourseDetailPage({ params }: PageProps) {
 
       <CourseItinerary catalog={catalog} dayCount={course.dayCount} stops={course.stops} entries={notes} visits={visits} />
     </div>
+    </PhotoBatch>
   );
 }

@@ -8,6 +8,7 @@ import { AddPhotoButton } from '@/components/photo';
 import { commitCourse, emptyEntry, dropMissingStops, getCourse, placeRating, removeStop, reorderDay, subscribeCourses, updateEntry, type MyCourse, type PlaceEntry } from '@/lib/course-store';
 import { isRegisteredPlace, knownPlaceIds, placeOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
+import { useSlidingIndicator } from '@/components/tab-indicator';
 import { useSheetHandoff } from '@/lib/sheet-motion';
 import { compressImage } from '@/lib/compress-image';
 
@@ -65,6 +66,28 @@ function VisitTips({ tips, onToggle, onAdd }: { tips: string[]; onToggle: (tip: 
 
 const STAR_PATH = 'm12 2.6 2.55 5.9 6.4.62-4.82 4.2 1.45 6.3L12 16.6 6.42 19.62l1.45-6.3L3.05 9.12l6.4-.62L12 2.6Z';
 
+function GrowingText({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      className="mt-2 min-h-10 w-full resize-none overflow-hidden rounded-xl border border-[#e8eef2] px-3 py-2 text-sm font-bold leading-5 outline-none placeholder:text-[#a4adb2]"
+    />
+  );
+}
+
 function Stars({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
   return (
     <p className="mt-3 flex gap-1 text-[#6f31f9]" aria-label={`별점 ${value}점`}>
@@ -109,7 +132,9 @@ export default function CourseDaysPage({ params }: PageProps) {
   const dragRef = useRef<{ id: number; startY: number; startHeight: number } | null>(null);
   const { sheetHeight, setSheetHeight, motion, stopMotion } = useSheetHandoff(0.78, containerRef);
   const [day, setDay] = useState(1);
+  const { listRef: dayTabsRef, indicator: dayIndicator } = useSlidingIndicator(String(day));
   const [openPlace, setOpenPlace] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [course, setCourse] = useState<MyCourse | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -134,7 +159,8 @@ export default function CourseDaysPage({ params }: PageProps) {
       .flatMap((stop) => {
         const place = placeOf(catalog, stop.placeId);
         if (!place || place.lat == null || place.lng == null) return [];
-        return [{ id: place.id, name: place.name, lat: place.lat, lng: place.lng, order: stop.order }];
+        const custom = course?.entries[stop.placeId]?.name?.trim();
+        return [{ id: place.id, name: custom || place.name, lat: place.lat, lng: place.lng, order: stop.order }];
       });
     return stops.length ? [{ day: item, color: dayRouteColor(item), stops }] : [];
   });
@@ -157,6 +183,14 @@ export default function CourseDaysPage({ params }: PageProps) {
 
   const patchEntry = (placeId: string, patch: Partial<PlaceEntry>) => {
     updateEntry(id, placeId, patch);
+  };
+
+  const shownName = (placeId: string, fallback: string) => entryOf(placeId).name?.trim() || fallback;
+
+  const commitName = (placeId: string, original: string, value: string) => {
+    const next = value.trim();
+    patchEntry(placeId, { name: next && next !== original ? next : '' });
+    setRenamingId(null);
   };
 
   const sheetBounds = () => {
@@ -286,21 +320,26 @@ export default function CourseDaysPage({ params }: PageProps) {
           >
             <span className="h-1 w-10 rounded-full bg-[#d9d9d9]" />
           </div>
-          <div className="scrollbar-none flex gap-4 overflow-x-auto text-base font-bold">
+          <div ref={dayTabsRef} className="scrollbar-none relative flex gap-4 overflow-x-auto text-base font-bold" role="tablist" aria-label="일차">
             {Array.from({ length: course?.dayCount || 1 }, (_, index) => index + 1).map((item) => (
               <button
                 key={item}
                 type="button"
+                role="tab"
+                data-tab={item}
+                data-active={day === item ? 'true' : undefined}
+                aria-selected={day === item}
                 onClick={() => {
                   setDay(item);
                   setOpenPlace(null);
                 }}
-                className={day === item ? 'flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-[#17191a] pb-1 text-xl text-[#17191a]' : 'flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-xl text-[#a4adb2]'}
+                className={day === item ? 'flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-xl text-[#17191a]' : 'flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-xl text-[#a4adb2]'}
               >
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: dayRouteColor(item) }} />
                 {item}일차
               </button>
             ))}
+            {dayIndicator}
           </div>
         </div>
         <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
@@ -311,49 +350,107 @@ export default function CourseDaysPage({ params }: PageProps) {
             <p className="text-[#8b9399]">총 이동 약 0분 · 0km</p>
           </div>
           {places.length > 0 ? (
-            places.map((place) => {
+            places.map((place, index) => {
               const placeOpen = openPlace === place.placeId;
               const entry = entryOf(place.placeId);
+              const registered = isRegisteredPlace(catalog, place.placeId);
+              const marked = registered || Boolean(entry.filming);
               return (
                 <div
                   key={place.placeId}
                   ref={(node) => {
                     itemRefs.current[place.placeId] = node;
                   }}
-                  className={`mt-4 ${placeOpen ? 'rounded-2xl border-2 border-[#d7c7ff] p-3' : ''} ${draggingId === place.placeId ? 'opacity-60' : ''}`}
+                  className={`${index > 0 ? 'border-t border-[#e8eef2]' : ''} cursor-pointer py-4 ${draggingId === place.placeId ? 'opacity-60' : ''}`}
+                  onClick={() => {
+                    if (renamingId === place.placeId) return;
+                    setOpenPlace(placeOpen ? null : place.placeId);
+                  }}
                 >
                   <div className="flex items-start gap-3">
                     <button
                       type="button"
                       aria-label={`${place.name} 이동`}
                       onPointerDown={(event) => onMovePointerDown(place.placeId, event)}
+                      onClick={(event) => event.stopPropagation()}
                       className="mt-0.5 shrink-0 cursor-grab touch-none text-[#b7bcc0] active:cursor-grabbing"
                     >
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
                       </svg>
                     </button>
-                    <button type="button" aria-expanded={placeOpen} onClick={() => setOpenPlace(placeOpen ? null : place.placeId)} className="min-w-0 flex-1 text-left">
-                      <span className={`block text-base font-bold text-[#17191a] ${isRegisteredPlace(catalog, place.placeId) ? 'underline decoration-[rgba(111,49,249,0.35)] [text-decoration-thickness:0.55em] [text-underline-offset:-0.22em] [text-decoration-skip-ink:none]' : ''}`}>{place.name}</span>
-                      <span className="block text-xs font-bold text-[#8b9399]">{place.address}</span>
-                    </button>
-                    <button type="button" onClick={() => removeStop(id, place.placeId)} className="text-lg font-bold leading-none text-[#c5c9cc]" aria-label={`${place.name} 삭제`}>
+                    <div className="min-w-0 flex-1">
+                      <div className={`flex max-w-full items-center gap-1 ${renamingId === place.placeId ? 'w-full' : ''}`}>
+                        {renamingId === place.placeId ? (
+                          <div className="relative min-w-0 flex-1" onClick={(event) => event.stopPropagation()}>
+                            <input
+                              autoFocus
+                              defaultValue={shownName(place.placeId, place.name)}
+                              aria-label={`${place.name} 이름`}
+                              className="w-full rounded-lg border border-[#e8eef2] py-1 pl-2 pr-9 text-base font-bold outline-none"
+                              onKeyDown={(event) => {
+                                if (event.key !== 'Enter') return;
+                                event.preventDefault();
+                                commitName(place.placeId, place.name, event.currentTarget.value);
+                              }}
+                              onBlur={(event) => commitName(place.placeId, place.name, event.currentTarget.value)}
+                            />
+                            <button
+                              type="button"
+                              className="absolute top-1/2 right-2 -translate-y-1/2 text-xs font-bold text-[#b794ff]"
+                              onPointerDown={(event) => event.preventDefault()}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                const input = event.currentTarget.parentElement?.querySelector('input');
+                                if (input) commitName(place.placeId, place.name, input.value);
+                              }}
+                            >
+                              수정
+                            </button>
+                          </div>
+                        ) : (
+                          <span className={`block truncate text-base font-bold text-[#17191a] ${marked ? 'underline decoration-[rgba(111,49,249,0.35)] [text-decoration-thickness:0.55em] [text-underline-offset:-0.22em] [text-decoration-skip-ink:none]' : ''}`}>{shownName(place.placeId, place.name)}</span>
+                        )}
+                        {renamingId === place.placeId ? null : (
+                          <button
+                            type="button"
+                            className="shrink-0 text-xs font-bold text-[#b794ff]"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setRenamingId(place.placeId);
+                            }}
+                          >
+                            수정
+                          </button>
+                        )}
+                      </div>
+                      <p className="max-w-full truncate text-xs font-bold text-[#8b9399]">{place.address}</p>
+                    </div>
+                    <button type="button" onClick={(event) => { event.stopPropagation(); removeStop(id, place.placeId); }} className="text-lg font-bold leading-none text-[#c5c9cc]" aria-label={`${place.name} 삭제`}>
                       ×
                     </button>
                   </div>
                   {placeOpen ? (
-                    <>
+                    <div onClick={(event) => event.stopPropagation()}>
+                      {!registered ? (
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(entry.filming)}
+                          className="mt-3 flex items-center gap-1 text-xs font-bold text-[#8b9399]"
+                          onClick={() => patchEntry(place.placeId, { filming: !entry.filming })}
+                        >
+                          <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border text-[10px] leading-none ${entry.filming ? 'border-[#6f31f9] bg-[#6f31f9] text-white' : 'border-[#c5c9cc] bg-white'}`}>
+                            {entry.filming ? '✓' : ''}
+                          </span>
+                          촬영지
+                        </button>
+                      ) : null}
                       <Stars
                         value={entry.rating || placeRating(place.placeId, { includePersonal: true })}
                         onChange={(rating) => patchEntry(place.placeId, { rating })}
                       />
                       <p className="mt-4 text-sm font-bold">설명 추가</p>
-                      <input
-                        value={entry.description}
-                        onChange={(event) => patchEntry(place.placeId, { description: event.target.value })}
-                        className="mt-2 h-10 w-full rounded-xl border border-[#e8eef2] px-3 text-sm font-bold outline-none placeholder:text-[#a4adb2]"
-                        placeholder="설명을 입력해주세요."
-                      />
+                      <GrowingText value={entry.description} onChange={(description) => patchEntry(place.placeId, { description })} placeholder="설명을 입력해주세요." />
                       <p className="mt-4 text-sm font-bold">방문 팁</p>
                       <VisitTips tips={entry.tips} onToggle={(tip) => toggleTip(place.placeId, tip)} onAdd={(tip) => addTip(place.placeId, tip)} />
                       <div className="mt-4 flex gap-3">
@@ -377,7 +474,7 @@ export default function CourseDaysPage({ params }: PageProps) {
                           }}
                         />
                       </div>
-                    </>
+                    </div>
                   ) : null}
                 </div>
               );

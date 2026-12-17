@@ -10,6 +10,8 @@ export type PlaceEntry = {
   description: string;
   tips: string[];
   photos: string[];
+  name?: string;
+  filming?: boolean;
 };
 
 export type MyCourse = {

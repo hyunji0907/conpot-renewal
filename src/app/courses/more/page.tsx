@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { routeForStops } from '@/components/google-map';
-import { CourseRow } from '@/components/photo';
+import { CourseRow, PhotoBatch } from '@/components/photo';
 import { CourseRowSkeleton } from '@/components/skeleton';
 import { courseAuthor, courseUpdatedLabel, placeOf, publicCourses } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
@@ -22,7 +22,18 @@ export default function MoreCoursesPage() {
         </button>
       </div>
       <div className="flex flex-col gap-4 px-4">
-        {!catalog ? Array.from({ length: 4 }, (_, index) => <CourseRowSkeleton key={index} />) : null}
+        {!catalog ? Array.from({ length: 4 }, (_, index) => <CourseRowSkeleton key={index} />) : (
+        <PhotoBatch
+          fallback={
+            <>
+              <CourseRowSkeleton />
+              <CourseRowSkeleton />
+              <CourseRowSkeleton />
+              <CourseRowSkeleton />
+            </>
+          }
+          watchKey={courses.map((course) => course.id).join()}
+        >
         {courses.map((course) => {
           const author = courseAuthor(catalog, course.author, viewer);
           return (
@@ -39,6 +50,8 @@ export default function MoreCoursesPage() {
             />
           );
         })}
+        </PhotoBatch>
+        )}
         {catalog && courses.length === 0 ? <p className="text-sm font-bold text-[#8b9399]">공개된 코스가 없어요.</p> : null}
       </div>
     </div>

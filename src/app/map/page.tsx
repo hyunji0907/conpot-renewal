@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleMapView, routeForStops } from '@/components/google-map';
-import { CourseRow, MapPin, Photo } from '@/components/photo';
+import { CourseRow, MapPin, Photo, PhotoBatch } from '@/components/photo';
 import { CourseRowSkeleton, PlaceListSkeleton } from '@/components/skeleton';
 import { courseAuthor, courseUpdatedLabel, matchesQuery, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
 import { placeRating } from '@/lib/course-store';
@@ -133,7 +133,7 @@ export default function MapPage() {
             </button>
           ) : null}
           <form
-            className="flex h-14 min-w-0 flex-1 items-center gap-2 rounded-2xl bg-white px-4 text-base font-bold text-[#a4adb2] shadow-[0_4px_16px_rgba(0,0,0,0.1)]"
+            className="press-wash flex h-14 min-w-0 flex-1 items-center gap-2 rounded-2xl bg-white px-4 text-base font-bold text-[#a4adb2] shadow-[0_4px_16px_rgba(0,0,0,0.1)]"
             onSubmit={(event) => {
               event.preventDefault();
               const value = query.trim();
@@ -167,7 +167,7 @@ export default function MapPage() {
               aria-expanded={filterOpen}
               aria-haspopup="listbox"
               onClick={() => setFilterOpen((open) => !open)}
-              className="inline-flex h-9 items-center gap-1 rounded-full bg-white px-3 text-sm font-bold text-[#17191a] shadow-[0_2px_10px_rgba(0,0,0,0.12)]"
+              className="press-wash inline-flex h-9 items-center gap-1 rounded-full bg-white px-3 text-sm font-bold text-[#17191a] shadow-[0_2px_10px_rgba(0,0,0,0.12)]"
             >
               {regionFilter ?? '국가, 지역 선택'}
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" className={filterOpen ? 'rotate-180' : ''}>
@@ -177,7 +177,7 @@ export default function MapPage() {
             {filterOpen ? (
               <ul role="listbox" aria-label="국가, 지역" className="absolute left-0 top-11 z-20 min-w-40 overflow-hidden rounded-2xl bg-white py-1 shadow-[0_4px_16px_rgba(0,0,0,0.12)]">
                 <li>
-                  <button type="button" role="option" aria-selected={regionFilter === null} className="block w-full px-4 py-2 text-left text-sm font-bold" onClick={() => { setRegionFilter(null); setFilterOpen(false); }}>
+                  <button type="button" role="option" aria-selected={regionFilter === null} className="press-wash block w-full px-4 py-2 text-left text-sm font-bold" onClick={() => { setRegionFilter(null); setFilterOpen(false); }}>
                     전체
                   </button>
                 </li>
@@ -187,7 +187,7 @@ export default function MapPage() {
                       type="button"
                       role="option"
                       aria-selected={regionFilter === region}
-                      className={`block w-full px-4 py-2 text-left text-sm font-bold ${regionFilter === region ? 'text-[#6f31f9]' : ''}`}
+                      className={`press-wash block w-full px-4 py-2 text-left text-sm font-bold ${regionFilter === region ? 'text-[#6f31f9]' : ''}`}
                       onClick={() => {
                         setRegionFilter(region);
                         setFilterOpen(false);
@@ -248,9 +248,10 @@ export default function MapPage() {
               </div>
             )
           ) : matched ? (
+            <PhotoBatch fallback={<PlaceListSkeleton />} watchKey={orderedPlaces.map((place) => place.id).join()}>
             <div className="flex flex-col gap-3">
               {orderedPlaces.map((place) => (
-                <Link key={place.id} href={`/places/${place.id}`} data-place-id={place.id} className="flex items-center gap-3">
+                <Link key={place.id} href={`/places/${place.id}`} data-place-id={place.id} className="press-wash flex items-center gap-3 rounded-xl">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
                     <Photo seed={place.id} src={placeThumbnail(place)} alt={place.name} />
                   </div>
@@ -274,7 +275,18 @@ export default function MapPage() {
                 </Link>
               ))}
             </div>
+            </PhotoBatch>
           ) : (
+            <PhotoBatch
+              fallback={
+                <div className="flex flex-col gap-3">
+                  <CourseRowSkeleton />
+                  <CourseRowSkeleton />
+                  <CourseRowSkeleton />
+                </div>
+              }
+              watchKey={publicCourses(catalog).map((course) => course.id).join()}
+            >
             <div className="flex flex-col gap-3">
               {!catalog ? null : publicCourses(catalog).length === 0 ? <p className="text-sm font-bold text-[#8b9399]">공개된 코스가 없어요.</p> : null}
               {publicCourses(catalog).map((course) => {
@@ -294,6 +306,7 @@ export default function MapPage() {
                 );
               })}
             </div>
+            </PhotoBatch>
           )}
         </div>
       </section>

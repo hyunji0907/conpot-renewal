@@ -1,6 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { CourseRouteMap, type RouteDay } from '@/components/google-map';
 
 export function MapPin({ className = 'text-[#8b9399]' }: { className?: string }) {
@@ -38,7 +41,179 @@ export function AddPhotoButton({ onClick }: { onClick: () => void }) {
 
 export function Photo({ src, alt = '', className = '' }: { seed?: string; src?: string; alt?: string; className?: string }) {
   if (!src) return null;
-  return <img alt={alt} src={src} className={`block h-full w-full object-cover ${className}`} />;
+  return <img data-photo="" alt={alt} src={src} className={`block h-full w-full object-cover ${className}`} />;
+}
+
+export function PhotoBatch({ children, fallback, watchKey = '' }: { children: ReactNode; fallback: ReactNode; watchKey?: string }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let cancelled = false;
+    let opened = false;
+    const pending = new Set<HTMLImageElement>();
+    const finish = () => {
+      if (cancelled || opened) return;
+      opened = true;
+      setReady(true);
+    };
+    const watch = () => {
+      if (opened) return;
+      for (const img of root.querySelectorAll<HTMLImageElement>('img[data-photo]')) {
+        if (pending.has(img) || img.dataset.photoReady === '1') continue;
+        if (img.complete) {
+          img.dataset.photoReady = '1';
+          continue;
+        }
+        pending.add(img);
+        const settle = () => {
+          img.dataset.photoReady = '1';
+          pending.delete(img);
+          if (pending.size === 0) finish();
+        };
+        img.addEventListener('load', settle, { once: true });
+        img.addEventListener('error', settle, { once: true });
+      }
+      if (pending.size === 0) finish();
+    };
+    setReady(false);
+    watch();
+    const observer = new MutationObserver(watch);
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    const timer = window.setTimeout(finish, 8000);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [watchKey]);
+
+  return (
+    <div className="relative">
+      <div ref={rootRef} inert={ready ? undefined : true} className={ready ? undefined : 'pointer-events-none invisible'}>
+        {children}
+      </div>
+      {ready ? null : <div className="absolute inset-0 overflow-hidden bg-white">{fallback}</div>}
+    </div>
+  );
+}
+
+type LiftRect = { left: number; top: number; width: number; height: number };
+type LiftBox = { from: LiftRect; to: LiftRect };
+
+function centeredPhoto(rect: LiftRect, image: HTMLImageElement | null): LiftRect {
+  const aspect = image && image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 4 / 3;
+  const column = Math.min(window.innerWidth, 360);
+  const maxW = column - 48;
+  const maxH = Math.min(window.innerHeight * 0.72, 560);
+  let width = maxW;
+  let height = width / aspect;
+  if (height > maxH) {
+    height = maxH;
+    width = height * aspect;
+  }
+  return {
+    left: (window.innerWidth - width) / 2,
+    top: (window.innerHeight - height) / 2,
+    width,
+    height,
+  };
+}
+
+export function LiftPhoto({ src, alt }: { src: string; alt: string }) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const lifted = useRef(false);
+  const generation = useRef(0);
+  const [box, setBox] = useState<LiftBox | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const close = () => {
+    if (!lifted.current) return;
+    lifted.current = false;
+    const token = generation.current;
+    setOpen(false);
+    if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    closeTimer.current = window.setTimeout(() => {
+      if (generation.current !== token) return;
+      setBox(null);
+    }, reduce ? 0 : 320);
+  };
+
+  const openPhoto = () => {
+    const el = buttonRef.current;
+    if (!el || lifted.current) return;
+    if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
+    const rect = el.getBoundingClientRect();
+    const from = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+    generation.current += 1;
+    lifted.current = true;
+    setOpen(false);
+    setBox({ from, to: centeredPhoto(from, el.querySelector('img')) });
+  };
+
+  useLayoutEffect(() => {
+    if (!box || !lifted.current) return;
+    const token = generation.current;
+    const frame = requestAnimationFrame(() => {
+      if (generation.current !== token || !lifted.current) return;
+      setOpen(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [box]);
+
+  useEffect(() => {
+    if (!box) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [box]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
+    };
+  }, []);
+
+  const frame = box ? (open ? box.to : box.from) : null;
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={`${alt} 사진`}
+        className={`lift-photo h-20 w-full overflow-hidden rounded-lg bg-[#d9e2ea] ${box ? 'opacity-0' : ''}`}
+        onClick={openPhoto}
+      >
+        <Photo src={src} alt="" />
+      </button>
+      {box && frame
+        ? createPortal(
+            <>
+              <button
+                type="button"
+                aria-label="사진 닫기"
+                className={`lift-photo-backdrop fixed inset-0 z-[70] bg-black/12 backdrop-blur-[2px] ${open ? 'opacity-100' : 'opacity-0'}`}
+                onClick={close}
+              />
+              <img
+                src={src}
+                alt={alt}
+                className="lift-photo-float fixed z-[71] rounded-2xl object-cover shadow-[0_18px_40px_rgba(23,25,26,0.28)]"
+                style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
+              />
+            </>,
+            document.body,
+          )
+        : null}
+    </>
+  );
 }
 
 export function PlacePhotoCard({
@@ -85,7 +260,7 @@ export function PlacePhotoCard({
         {tag && !tagAboveName ? <span className="absolute bottom-2 left-2 rounded bg-[#6f31f9] px-1 text-[10px] font-bold text-white">{tag}</span> : null}
       </div>
       {tag && tagAboveName ? (
-        <span className="mt-2 inline-block max-w-full rounded bg-[#6f31f9] px-1 py-0.5 text-[10px] font-normal leading-tight text-white">{tag}</span>
+        <span className="mt-2 inline-block max-w-full rounded bg-[#6f31f9] px-1 py-0.5 text-[10px] font-medium leading-tight text-white">{tag}</span>
       ) : null}
       <div className={`flex flex-col gap-1 ${tag && tagAboveName ? 'mt-1' : 'mt-2'}`}>
         <p className="truncate text-base font-bold leading-none">{name}</p>
@@ -130,8 +305,16 @@ export function CourseRow({
   contentId?: string;
   regionId?: string;
 }) {
+  const router = useRouter();
   return (
-    <Link href={href} className="flex h-[88px] gap-2">
+    <Link
+      href={href}
+      className="press-wash flex h-[88px] gap-2 rounded-xl"
+      onClick={(event) => {
+        if (!event.defaultPrevented) return;
+        router.push(href);
+      }}
+    >
       <div className="relative h-[88px] w-[139px] shrink-0 overflow-hidden rounded-xl bg-[#d9e2ea]">
         {cover ? <Photo src={cover} alt={title} /> : <CourseRouteMap days={route} markerScale={6} padding={THUMB_PADDING} />}
       </div>

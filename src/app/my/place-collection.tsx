@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { PlacePhotoCard } from '@/components/photo';
+import { PhotoBatch, PlacePhotoCard } from '@/components/photo';
 import { PlaceCardSkeleton } from '@/components/skeleton';
 import { contentOf, placeOf, placeThumbnail, regionOf } from '@/lib/catalog-view';
 import { loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
@@ -69,6 +69,16 @@ export function PlaceCollection({ kind }: { kind: 'saved' | 'visits' }) {
           ))}
         </div>
       ) : places.length > 0 ? (
+        <PhotoBatch
+          fallback={
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 px-4 pt-2">
+              {places.slice(0, 4).map(({ place }) => (
+                <PlaceCardSkeleton key={place.id} />
+              ))}
+            </div>
+          }
+          watchKey={places.map(({ place }) => place.id).join()}
+        >
         <div className="grid grid-cols-2 gap-x-3 gap-y-5 px-4 pt-2">
           {places.map(({ place, date }) => {
             const content = contentOf(catalog, place.featuredContentId);
@@ -89,6 +99,7 @@ export function PlaceCollection({ kind }: { kind: 'saved' | 'visits' }) {
             );
           })}
         </div>
+        </PhotoBatch>
       ) : (
         <p className="px-4 pt-6 text-sm font-bold text-[#8b9399]">{kind === 'saved' ? '저장한 장소가 없어요.' : '방문 인증한 장소가 없어요.'}</p>
       )}

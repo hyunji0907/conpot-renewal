@@ -91,7 +91,7 @@ function DayPicker({ value, onChange }: { value: number; onChange: (dayCount: nu
         onPointerMove={(event) => {
           const el = ref.current;
           if (!el || drag.current.pointerId !== event.pointerId) return;
-          el.scrollTop = drag.current.scrollTop - (event.clientY - drag.current.startY);
+          el.scrollTop = drag.current.scrollTop - (event.clientY - drag.current.startY) * 0.45;
         }}
         onPointerUp={(event) => {
           if (drag.current.pointerId !== event.pointerId) return;

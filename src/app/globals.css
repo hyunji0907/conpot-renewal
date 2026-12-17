@@ -71,11 +71,101 @@ body {
   animation: sheet-up 320ms ease-out;
 }
 
+.tab-indicator-bar {
+  transition: left 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab-indicator-slide {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lift-photo {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lift-photo-backdrop {
+  transition: opacity 320ms ease;
+}
+
+.lift-photo-float {
+  transition:
+    left 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reel-slide {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.press-wash {
+  transition: background-color 160ms ease;
+}
+
+.press-wash:active {
+  background-color: #e8ebef;
+  transition-duration: 0s;
+}
+
+:is(a, button, label).bg-\[\#6f31f9\],
+:is(a, button, label).text-\[\#6f31f9\],
+:is(a, button, label).border-\[\#6f31f9\],
+:is(a, button).bg-\[\#f5f1ff\],
+a > .bg-\[linear-gradient\(180deg\,\#b794ff_0\%\,\#6f31f9_100\%\)\] {
+  transition:
+    background-color 160ms ease,
+    background-image 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+:is(a, button, label).bg-\[\#6f31f9\]:active {
+  background-color: #5319c8;
+  transition-duration: 0s;
+}
+
+:is(a, button, label).text-\[\#6f31f9\]:active {
+  color: #5319c8;
+  transition-duration: 0s;
+}
+
+:is(a, button, label).border-\[\#6f31f9\]:active {
+  border-color: #5319c8;
+  transition-duration: 0s;
+}
+
+:is(a, button).bg-\[\#f5f1ff\]:active {
+  background-color: #e4d9ff;
+  transition-duration: 0s;
+}
+
+a:active > .bg-\[linear-gradient\(180deg\,\#b794ff_0\%\,\#6f31f9_100\%\)\] {
+  background-image: linear-gradient(180deg, #9466e8 0%, #5319c8 100%);
+  transition-duration: 0s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-hero-out,
   .animate-hero-in,
   .animate-sheet-up {
     animation: none;
+  }
+
+  .tab-indicator-bar,
+  .tab-indicator-slide,
+  .lift-photo-backdrop,
+  .lift-photo-float,
+  .reel-slide,
+  .press-wash,
+  :is(a, button, label).bg-\[\#6f31f9\],
+  :is(a, button, label).text-\[\#6f31f9\],
+  :is(a, button, label).border-\[\#6f31f9\],
+  :is(a, button).bg-\[\#f5f1ff\],
+  a > .bg-\[linear-gradient\(180deg\,\#b794ff_0\%\,\#6f31f9_100\%\)\] {
+    transition: none;
   }
 }
 

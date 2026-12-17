@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CourseRouteMap, dayRouteColor, type RouteDay } from '@/components/google-map';
 import { courseLinkHref } from '@/components/course-link';
 import { AddPhotoButton, Photo } from '@/components/photo';
+import { useSlidingIndicator } from '@/components/tab-indicator';
 import { EditorSkeleton } from '@/components/skeleton';
 import { emptyOperatorCourse, emptyPlace, emptyStopNote, type Catalog, type OperatorCourse, type OperatorCourseStop, type OperatorStopNote, type Place } from '@/lib/catalog';
 import { matchesQuery, placeKeywords, placeOf, placeThumbnail, isRegisteredPlace } from '@/lib/catalog-view';
@@ -421,6 +422,7 @@ function DaysStep({
   pending: boolean;
   onAdd: () => void;
 }) {
+  const { listRef, indicator } = useSlidingIndicator(String(day));
   const places = course.stops
     .filter((stop) => stop.day === day)
     .sort((a, b) => a.order - b.order)
@@ -444,13 +446,14 @@ function DaysStep({
         {routeDays.length ? <CourseRouteMap days={routeDays} interactive padding={{ top: 24, right: 28, bottom: 280, left: 28 }} /> : null}
         <section className="absolute inset-x-0 bottom-0 flex h-[72%] flex-col overflow-hidden rounded-t-[20px] bg-white">
           <div className="shrink-0 px-4 pt-3">
-            <div className="scrollbar-none flex gap-4 overflow-x-auto text-base font-bold">
+            <div ref={listRef} className="scrollbar-none relative flex gap-4 overflow-x-auto text-base font-bold" role="tablist" aria-label="일차">
               {Array.from({ length: course.dayCount }, (_, index) => index + 1).map((item) => (
-                <button key={item} type="button" onClick={() => onDay(item)} className={day === item ? 'flex shrink-0 items-center gap-1.5 border-b-2 border-[#17191a] pb-1 text-xl' : 'flex shrink-0 items-center gap-1.5 pb-1 text-xl text-[#a4adb2]'}>
+                <button key={item} type="button" role="tab" data-tab={item} data-active={day === item ? 'true' : undefined} aria-selected={day === item} onClick={() => onDay(item)} className={day === item ? 'flex shrink-0 items-center gap-1.5 pb-1 text-xl' : 'flex shrink-0 items-center gap-1.5 pb-1 text-xl text-[#a4adb2]'}>
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: dayRouteColor(item) }} />
                   {item}일차
                 </button>
               ))}
+              {indicator}
             </div>
             <p className="mt-3 text-sm font-bold">
               {day}일차 <span className="text-[#6f31f9]">{places.length}곳</span>
@@ -731,7 +734,7 @@ function DayPicker({ value, onChange }: { value: number; onChange: (dayCount: nu
         onPointerMove={(event) => {
           const el = ref.current;
           if (!el || drag.current.pointerId !== event.pointerId) return;
-          el.scrollTop = drag.current.scrollTop - (event.clientY - drag.current.startY);
+          el.scrollTop = drag.current.scrollTop - (event.clientY - drag.current.startY) * 0.45;
         }}
         onPointerUp={(event) => {
           if (drag.current.pointerId !== event.pointerId) return;

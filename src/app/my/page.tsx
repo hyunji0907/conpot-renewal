@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Photo, PlacePhotoCard } from '@/components/photo';
+import { Photo, PhotoBatch, PlacePhotoCard } from '@/components/photo';
 import { PlaceCardSkeleton, ProfileSkeleton } from '@/components/skeleton';
 import { bindViewerAccount, loadSavedPlaces, loadVisits, subscribeCourses, type PlaceVisit } from '@/lib/course-store';
 import { displayName, loadProfile, OPERATOR_EMAIL, publishOperatorProfile, saveProfile, type UserProfile } from '@/lib/profile-store';
@@ -49,8 +49,9 @@ function PlaceStrip({ children }: { children: React.ReactNode }) {
     <div
       ref={ref}
       className="scrollbar-none mt-3 flex cursor-grab gap-4 overflow-x-auto px-4 pb-1 active:cursor-grabbing"
-      style={{ touchAction: 'pan-y' }}
+      style={{ touchAction: 'manipulation', WebkitOverflowScrolling: 'touch' }}
       onPointerDown={(event) => {
+        if (event.pointerType !== 'mouse') return;
         const el = ref.current;
         if (!el) return;
         drag.current = { pointerId: event.pointerId, startX: event.clientX, scrollLeft: el.scrollLeft, moved: false };
@@ -221,14 +222,14 @@ export default function MyPage() {
                 setDraftName(nickname);
                 setEditingName(true);
               }}
-              className="flex h-6 items-center rounded-full border border-[#e8eef2] bg-white px-3 text-xs font-bold text-[#757b80]"
+              className="press-wash flex h-6 items-center rounded-full border border-[#e8eef2] bg-white px-3 text-xs font-bold text-[#757b80]"
             >
               닉네임 변경
             </button>
             <button
               type="button"
               onClick={() => photoRef.current?.click()}
-              className="flex h-6 items-center rounded-full border border-[#e8eef2] bg-white px-3 text-xs font-bold text-[#757b80]"
+              className="press-wash flex h-6 items-center rounded-full border border-[#e8eef2] bg-white px-3 text-xs font-bold text-[#757b80]"
             >
               프로필 사진 변경
             </button>
@@ -269,9 +270,12 @@ export default function MyPage() {
           <span className="shrink-0 text-sm text-[#6f31f9]">{activity.comments}개</span>
         </p>
       </div>
-      <div className="mx-4 mt-3 flex h-[79px] flex-col justify-center rounded-[20px] bg-[linear-gradient(90deg,#8650ff_0%,#6f31f9_100%)] px-4 text-white">
-        <p className="text-sm font-bold leading-5">나는 몇 위일까?</p>
-        <p className="mt-1 text-lg font-bold leading-[23px]">완주한 코스 모아보기</p>
+      <div className="mx-4 mt-3 flex h-[79px] items-center justify-between gap-3 rounded-[20px] bg-[linear-gradient(90deg,#8650ff_0%,#6f31f9_100%)] px-4 text-white">
+        <div className="min-w-0">
+          <p className="text-sm font-bold leading-5">나는 몇 위일까?</p>
+          <p className="mt-1 text-lg font-bold leading-[23px]">완주한 코스 모아보기</p>
+        </div>
+        <p className="shrink-0 text-xs font-bold text-[#c5c9cc]">🔒 오픈 예정</p>
       </div>
       <SectionHeading href="/my/saved">저장한 장소</SectionHeading>
       {!catalog && savedIds.length > 0 ? (
@@ -281,6 +285,16 @@ export default function MyPage() {
           ))}
         </PlaceStrip>
       ) : saved.length > 0 ? (
+        <PhotoBatch
+          fallback={
+            <PlaceStrip>
+              {saved.slice(0, 4).map((place) => (
+                <PlaceCardSkeleton key={place.id} />
+              ))}
+            </PlaceStrip>
+          }
+          watchKey={saved.map((place) => place.id).join()}
+        >
         <PlaceStrip>
           {saved.map((place) => (
             <PlacePhotoCard
@@ -296,6 +310,7 @@ export default function MyPage() {
             />
           ))}
         </PlaceStrip>
+        </PhotoBatch>
       ) : (
         <p className="px-4 pt-3 text-sm font-bold text-[#8b9399]">저장한 장소가 없어요.</p>
       )}
@@ -307,6 +322,16 @@ export default function MyPage() {
           ))}
         </PlaceStrip>
       ) : visited.length > 0 ? (
+        <PhotoBatch
+          fallback={
+            <PlaceStrip>
+              {visited.slice(0, 4).map(({ place }) => (
+                <PlaceCardSkeleton key={place.id} />
+              ))}
+            </PlaceStrip>
+          }
+          watchKey={visited.map(({ place }) => place.id).join()}
+        >
         <PlaceStrip>
           {visited.map(({ place, date }) => (
             <PlacePhotoCard
@@ -322,6 +347,7 @@ export default function MyPage() {
             />
           ))}
         </PlaceStrip>
+        </PhotoBatch>
       ) : (
         <p className="px-4 pt-3 text-sm font-bold text-[#8b9399]">방문 인증한 장소가 없어요.</p>
       )}

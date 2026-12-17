@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# full headline font; the site ships the subset woff2
+src/fonts/*.ttf
+public/frame-check.html

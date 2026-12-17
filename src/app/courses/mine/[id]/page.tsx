@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { CoursePhotoReel, courseGallery } from '@/components/course-cover';
 import { CourseItinerary } from '@/components/course-stops';
 import { CourseLinkChip } from '@/components/course-link';
-import { MapPin, Photo, ProgressRate } from '@/components/photo';
+import { MapPin, Photo, PhotoBatch, ProgressRate } from '@/components/photo';
 import { CourseDetailSkeleton } from '@/components/skeleton';
 import { noteCourseSaveChange } from '@/lib/course-save-counts';
 import { courseVisits, deleteCourse, dropMissingStops, getCourse, isSavedCourse, loadCourses, loadVisits, publishCourseSaves, stampSavedCourses, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
@@ -33,6 +33,8 @@ function displayEntries(
           description: mine?.description || source?.description || '',
           tips: mine?.tips.length ? mine.tips : source?.tips ?? [],
           photos: photos.length ? photos : source?.photos ?? [],
+          name: mine?.name?.trim() || '',
+          filming: Boolean(mine?.filming),
         },
       ];
     }),
@@ -98,6 +100,7 @@ export default function MyCoursePage({ params }: PageProps) {
   const author = saved ? courseAuthor(catalog, source?.author, viewer) : { name: viewer.name, image: viewer.image };
 
   return (
+    <PhotoBatch fallback={<CourseDetailSkeleton />} watchKey={photos.join('\n')}>
     <div className="pb-8">
       <div className="relative h-56 bg-[#d9e2ea]">
         <button
@@ -137,7 +140,7 @@ export default function MyCoursePage({ params }: PageProps) {
       <CourseItinerary catalog={catalog} dayCount={course.dayCount} stops={keptStops} entries={entries} visits={courseVisitsForProgress} />
       <div className="px-4 pt-8">
         {saved ? null : (
-          <Link href={`/courses/mine/${id}/edit`} className="mb-2 flex h-12 items-center justify-center rounded-xl border border-[#e8eef2] bg-white text-base font-bold">
+          <Link href={`/courses/mine/${id}/edit`} className="press-wash mb-2 flex h-12 items-center justify-center rounded-xl border border-[#e8eef2] bg-white text-base font-bold">
             코스 수정하기
           </Link>
         )}
@@ -175,5 +178,6 @@ export default function MyCoursePage({ params }: PageProps) {
         )}
       </div>
     </div>
+    </PhotoBatch>
   );
 }

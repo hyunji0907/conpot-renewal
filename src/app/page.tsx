@@ -1,17 +1,24 @@
 'use client';
 
 import Link from 'next/link';
+import localFont from 'next/font/local';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CourseRouteMap, routeForStops } from '@/components/google-map';
 import { CreateCourseLabel, CreateCourseLink } from '@/components/create-course-link';
 import { SaveCourseButton } from '@/components/save-course-button';
-import { CourseRow, MapPin, Photo, PlacePhotoCard, ProgressRate } from '@/components/photo';
+import { CourseRow, MapPin, Photo, PhotoBatch, PlacePhotoCard, ProgressRate } from '@/components/photo';
 import { CourseRowSkeleton, PlaceCardSkeleton } from '@/components/skeleton';
 import { courseVisits, loadCourses, loadVisits, placeRating, publishPlaceSaves, subscribeCourses, type MyCourse, type PlaceVisit } from '@/lib/course-store';
 import type { OperatorCourse } from '@/lib/catalog';
 import { contentOf, courseAuthor, courseSummary, courseUpdatedLabel, featuredCourse, placeOf, placeThumbnail, publicCourses, regionOf } from '@/lib/catalog-view';
 import { useCatalog } from '@/lib/use-catalog';
 import { useViewer } from '@/lib/use-viewer';
+
+const vitroInspire = localFont({
+  src: '../fonts/vitro-inspire.woff2',
+  display: 'swap',
+});
 
 function PlaceStrip({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -21,8 +28,9 @@ function PlaceStrip({ children }: { children: React.ReactNode }) {
     <div
       ref={ref}
       className="scrollbar-none mt-3 flex cursor-grab gap-4 overflow-x-auto px-4 pb-1 active:cursor-grabbing"
-      style={{ touchAction: 'pan-y' }}
+      style={{ touchAction: 'manipulation', WebkitOverflowScrolling: 'touch' }}
       onPointerDown={(event) => {
+        if (event.pointerType !== 'mouse') return;
         const el = ref.current;
         if (!el) return;
         drag.current = { pointerId: event.pointerId, startX: event.clientX, scrollLeft: el.scrollLeft, moved: false, captured: false };
@@ -64,6 +72,40 @@ function PlaceStrip({ children }: { children: React.ReactNode }) {
   );
 }
 
+function HomeFeedSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="mx-4 mt-3 h-[378px] rounded-[20px] bg-[#e4e7ea]" />
+      <h2 className="mt-6 px-4 text-xl font-bold">지금 인기 있는 배경지</h2>
+      <div className="mt-3 flex gap-4 overflow-hidden px-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <PlaceCardSkeleton key={index} />
+        ))}
+      </div>
+      <div className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]">
+        <div className="h-44 bg-[#e4e7ea]" />
+        <div className="px-4 py-3">
+          <div className="h-4 w-24 rounded bg-[#e4e7ea]" />
+          <div className="mt-3 h-5 w-3/4 rounded bg-[#e4e7ea]" />
+          <div className="mt-3 h-4 w-1/2 rounded bg-[#e4e7ea]" />
+        </div>
+      </div>
+      <h2 className="mt-6 px-4 text-xl font-bold">이런 코스는 어때요?</h2>
+      <div className="mt-3 flex flex-col gap-4 px-4">
+        {Array.from({ length: 3 }, (_, index) => (
+          <CourseRowSkeleton key={index} />
+        ))}
+      </div>
+      <h2 className="mt-6 px-4 text-xl font-bold">콘팟 매거진 둘러보기</h2>
+      <div className="mt-3 flex gap-4 overflow-hidden px-4">
+        {Array.from({ length: 2 }, (_, index) => (
+          <div key={index} className="h-[280px] w-[248px] shrink-0 rounded-[20px] bg-[#e4e7ea]" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function photoSource(photo: string | undefined) {
   if (photo && (photo.startsWith('data:') || photo.startsWith('http') || photo.startsWith('/'))) return { src: photo };
   return {};
@@ -73,10 +115,18 @@ const INSTAGRAM_MAGAZINE_URL = 'https://www.instagram.com/';
 const THUMB_PADDING = { top: 16, right: 16, bottom: 16, left: 16 };
 
 function FeaturedCourse({ course, author, region, saved, visits, route }: { course: OperatorCourse; author: { name: string; image: string }; region: string; saved?: MyCourse; visits: PlaceVisit[]; route: ReturnType<typeof routeForStops> }) {
+  const router = useRouter();
+  const href = saved ? `/courses/mine/${saved.id}` : `/courses/${course.id}`;
   const matched = saved ? course.stops.filter((stop) => courseVisits(saved, visits).some((visit) => visit.placeId === stop.placeId)).length : 0;
   const progress = course.stops.length ? Math.round((matched / course.stops.length) * 100) : 0;
   return (
-    <article className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]">
+    <article
+      className="press-wash mx-4 mt-6 cursor-pointer overflow-hidden rounded-[20px] border border-[#e8eef2]"
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('button, a')) return;
+        router.push(href);
+      }}
+    >
       <div className="relative h-40 bg-[#d9e2ea]">
         {course.cover ? <Photo src={course.cover} alt={course.title} /> : <CourseRouteMap days={route} markerScale={8} padding={THUMB_PADDING} />}
       </div>
@@ -88,7 +138,7 @@ function FeaturedCourse({ course, author, region, saved, visits, route }: { cour
           {author.name}
         </p>
         {saved ? <p className="mt-2 text-xs font-bold text-[#757b80]">저장한 코스</p> : null}
-        <Link href={saved ? `/courses/mine/${saved.id}` : `/courses/${course.id}`} className="mt-2 block text-lg font-bold leading-[1.2]">
+        <Link href={href} className="mt-2 block text-lg font-bold leading-[1.2]">
           {course.title}
         </Link>
         <p className="mt-2 flex items-center gap-0.5 text-sm font-bold">
@@ -193,6 +243,14 @@ export default function HomePage() {
         ) : null}
       </div>
 
+      <PhotoBatch fallback={<HomeFeedSkeleton />} watchKey={catalog ? 'ready' : 'wait'}>
+      {catalog ? (
+      <>
+      <div className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0" aria-hidden="true">
+        {heroPhotos.map((photo) => (
+          <img key={photo} data-photo="" alt="" src={photo} width={1} height={1} />
+        ))}
+      </div>
       <section className="relative mx-4 mt-3 h-[378px] overflow-hidden rounded-[20px] bg-[#d9e2ea]">
         <div className="absolute inset-0 overflow-hidden">
           {outgoing !== null ? (
@@ -207,7 +265,7 @@ export default function HomePage() {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[linear-gradient(to_top,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.62)_58%,transparent_100%)]" />
         <div className="absolute inset-x-4 bottom-[18px]">
           <CreateCourseLink className="block text-center">
-            <span className="inline-block bg-gradient-to-b from-white to-[#c9a6ff] bg-clip-text text-[28px] font-bold leading-[1.35] text-transparent">
+            <span className={`${vitroInspire.className} inline-block bg-gradient-to-b from-white to-[#e4d4ff] bg-clip-text text-[28px] font-normal leading-[1.35] text-transparent`}>
               나만의 콘텐츠
               <br />
               성지순례 코스 만들기
@@ -215,7 +273,7 @@ export default function HomePage() {
           </CreateCourseLink>
           <Link
             href="/map"
-            className="mt-3 flex h-14 items-center gap-1.5 rounded-xl bg-white px-3 text-base font-medium text-[#b0b7bc]"
+            className="press-wash mt-3 flex h-14 items-center gap-1.5 rounded-xl bg-white px-3 text-base font-medium text-[#b0b7bc]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
               <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="1.7" />
@@ -228,9 +286,7 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">지금 인기 있는 배경지</h2>
       <PlaceStrip>
-        {!catalog
-          ? Array.from({ length: 4 }, (_, index) => <PlaceCardSkeleton key={index} />)
-          : places
+        {places
           .filter((place) => placeThumbnail(place))
           .slice(0, 8)
           .map((place, index) => {
@@ -258,16 +314,7 @@ export default function HomePage() {
           })}
       </PlaceStrip>
 
-      {!catalog ? (
-        <div className="mx-4 mt-6 overflow-hidden rounded-[20px] border border-[#e8eef2]" aria-hidden="true">
-          <div className="h-44 bg-[#e4e7ea]" />
-          <div className="px-4 py-3">
-            <div className="h-4 w-24 rounded bg-[#e4e7ea]" />
-            <div className="mt-3 h-5 w-3/4 rounded bg-[#e4e7ea]" />
-            <div className="mt-3 h-4 w-1/2 rounded bg-[#e4e7ea]" />
-          </div>
-        </div>
-      ) : featured ? (
+      {featured ? (
         <FeaturedCourse
           course={featured}
           author={featuredAuthor}
@@ -280,7 +327,6 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">이런 코스는 어때요?</h2>
       <div className="mt-3 flex flex-col gap-4 px-4">
-        {!catalog ? Array.from({ length: 3 }, (_, index) => <CourseRowSkeleton key={index} />) : null}
         {suggested.map((course) => {
           const author = courseAuthor(catalog, course.author, viewer);
           return (
@@ -305,12 +351,9 @@ export default function HomePage() {
 
       <h2 className="mt-6 px-4 text-xl font-bold">콘팟 매거진 둘러보기</h2>
       <PlaceStrip>
-        {!catalog
-          ? Array.from({ length: 2 }, (_, index) => <div key={index} className="h-[280px] w-[248px] shrink-0 rounded-[20px] bg-[#e4e7ea]" aria-hidden="true" />)
-          : null}
         {magazineCards.map((card, index) => (
           <a key={`${card.url}-${index}`} href={card.url} target="_blank" rel="noopener noreferrer" className="w-[248px] shrink-0 self-start overflow-hidden rounded-[20px] bg-[#d9e2ea]">
-            <img src={card.image} alt="" className="block h-auto w-full" />
+            <img data-photo="" src={card.image} alt="" className="block h-auto w-full" />
           </a>
         ))}
       </PlaceStrip>
@@ -323,6 +366,11 @@ export default function HomePage() {
         매거진 더보기
         <span aria-hidden="true">›</span>
       </a>
+      </>
+      ) : (
+        <HomeFeedSkeleton />
+      )}
+      </PhotoBatch>
     </div>
   );
 }
